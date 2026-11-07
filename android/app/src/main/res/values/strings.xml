@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MINISTORE Togo</string>
+    <string name="title_activity_main">MINISTORE Togo</string>
+    <string name="package_name">com.ministore.togo</string>
+    <string name="custom_url_scheme">com.ministore.togo</string>
+</resources>

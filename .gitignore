@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Android / Gradle build files
+.gradle/
+android/.gradle/
+android/app/build/
+android/build/
+*.apk
+*.aab
+local.properties

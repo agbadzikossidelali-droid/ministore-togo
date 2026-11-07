@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Security Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'agbadzikossidelali@gmail.com' ||
+        request.auth.uid == '0JjlGBQW4uMYViTzAdoPX4RI1Yi2'
+      );
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isStoreOwner(storeId) {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == request.auth.uid
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 1. Users Collection
+    // SEC-01: No browser payload can grant 'admin' role. Only verified isAdmin() can create or assign 'admin'.
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && (
+          request.resource.data.role in ['merchant', 'customer'] ||
+          (request.resource.data.role == 'admin' && isAdmin())
+        );
+
+      // Prevent users from tampering with role, uid or email
+      allow update: if (
+        isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'uid', 'email'])
+      ) || isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+    // 2. Admins Collection
+    match /admins/{adminId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // 3. Stores Collection
+    match /stores/{storeId} {
+      // Public vitrine and catalog read for Togolese buyers
+      allow read: if true;
+
+      // Only registered merchants or Super Admin can create stores (SEC-04)
+      allow create: if isSignedIn()
+        && isValidId(storeId)
+        && request.resource.data.ownerId == request.auth.uid
+        && (isAdmin() || getUserRole() == 'merchant')
+        && request.resource.data.subscription.plan == 'free'
+        && request.resource.data.subscription.status in ['active', 'trial'];
+
+      // Merchants cannot alter store ownership or modify their subscription plan directly
+      allow update: if (
+        isStoreOwner(storeId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'subscription'])
+      ) || isAdmin();
+
+      allow delete: if isStoreOwner(storeId) || isAdmin();
+
+      // Sub-collection: Private Store Data (financials, internal metrics)
+      match /private/{docId} {
+        allow read, write: if isStoreOwner(storeId) || isAdmin();
+      }
+
+      // Sub-collection: Products
+      match /products/{productId} {
+        allow read: if true;
+        allow create, update, delete: if isStoreOwner(storeId) || isAdmin();
+      }
+
+      // Sub-collection: Orders
+      match /orders/{orderId} {
+        // Private order visibility: Customer who ordered, Store merchant, or Super Admin
+        allow get: if isStoreOwner(storeId)
+          || (isSignedIn() && resource.data.customerId == request.auth.uid)
+          || isAdmin();
+
+        allow list: if isStoreOwner(storeId)
+          || (isSignedIn() && resource.data.customerId == request.auth.uid)
+          || isAdmin();
+
+        // Anyone (visitor or registered buyer) can place an order in a valid store
+        allow create: if request.resource.data.storeId == storeId
+          && request.resource.data.status == 'pending'
+          && request.resource.data.totalXOF > 0
+          && request.resource.data.items is list
+          && request.resource.data.items.size() > 0
+          && request.resource.data.items.size() <= 50;
+
+        // Only the store merchant or Super Admin can transition order statuses
+        allow update: if isStoreOwner(storeId) || isAdmin();
+        allow delete: if isAdmin();
+      }
+
+      // Sub-collection: Reviews
+      match /reviews/{reviewId} {
+        allow get, list: if true;
+        allow create: if request.resource.data.storeId == storeId
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.customerName is string && request.resource.data.customerName.size() <= 100
+          && request.resource.data.comment is string && request.resource.data.comment.size() <= 1000
+          && request.resource.data.orderCode is string;
+        allow update, delete: if isStoreOwner(storeId) || isAdmin();
+      }
+    }
+
+    // 4. Subscriptions Payments Collection (Flooz & Mixx proofs)
+    match /subscriptionPayments/{paymentId} {
+      allow get: if (isSignedIn() && resource.data.merchantId == request.auth.uid) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.merchantId == request.auth.uid) || isAdmin();
+
+      allow create: if isSignedIn()
+        && request.resource.data.merchantId == request.auth.uid
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.amountXOF in [1500, 3000, 15000, 30000]
+        && request.resource.data.plan in ['starter', 'business']
+        && request.resource.data.provider in ['moov_flooz', 'yas_mixx']
+        && request.resource.data.transactionReference is string
+        && request.resource.data.transactionReference.size() >= 3;
+
+      // STRICT PROTECTION: Only Super Admin can approve, activate or reject payment proofs
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

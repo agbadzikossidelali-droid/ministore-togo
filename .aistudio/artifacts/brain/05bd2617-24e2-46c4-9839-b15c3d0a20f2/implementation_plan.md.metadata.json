@@ -1,0 +1,6 @@
+{
+  "summary": "Plan architectural et d'ingénierie complet pour MINISTORE : plateforme SaaS e-commerce multi-tenant dédiée au marché togolais. Détaille l'analyse de faisabilité, l'architecture technique, les 3 espaces applicatifs, le schéma Firestore étanche, la gestion de stock transactionnelle, les abonnements et paiements Flooz/Mixx, la sécurité ABAC et le plan de développement par phases.",
+  "updatedAt": "2026-11-03T21:09:03.012328468Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

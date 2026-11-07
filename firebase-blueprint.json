@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "users": {
+      "title": "UserProfile",
+      "description": "Profil utilisateur MINISTORE (commerçant, acheteur ou administrateur)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 150 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["merchant", "customer", "admin"] },
+        "ownedStoreIds": { "type": "array" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "stores": {
+      "title": "Store",
+      "description": "Boutique en ligne MINISTORE rattachée à un commerçant",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "slug": { "type": "string", "maxLength": 60, "pattern": "^[a-z0-9-]+$" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "sector": { "type": "string" },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "callNumber": { "type": "string", "maxLength": 30 },
+        "city": { "type": "string", "maxLength": 60 },
+        "neighborhood": { "type": "string", "maxLength": 100 },
+        "addressDetails": { "type": "string", "maxLength": 250 },
+        "deliverySettings": { "type": "object" },
+        "subscription": { "type": "object" },
+        "metrics": { "type": "object" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "ownerId", "name", "slug", "whatsappNumber", "city"]
+    },
+    "products": {
+      "title": "Product",
+      "description": "Article au catalogue d'une boutique avec gestion de variantes et stocks",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "priceXOF": { "type": "number" },
+        "compareAtPriceXOF": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "images": { "type": "array" },
+        "hasVariants": { "type": "boolean" },
+        "options": { "type": "array" },
+        "variants": { "type": "array" },
+        "stockQuantity": { "type": "number" },
+        "reservedQuantity": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "storeId", "title", "priceXOF"]
+    },
+    "orders": {
+      "title": "Order",
+      "description": "Commande passée auprès d'une boutique MINISTORE",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "orderCode": { "type": "string", "maxLength": 20 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerInfo": { "type": "object" },
+        "items": { "type": "array" },
+        "deliveryMode": { "type": "string", "enum": ["pickup", "delivery"] },
+        "deliveryFeeXOF": { "type": "number" },
+        "subtotalXOF": { "type": "number" },
+        "totalXOF": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "preparing", "ready", "delivered", "picked_up", "cancelled", "rejected"]
+        },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "stockReserved": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["web_internal", "whatsapp_direct"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "orderCode", "storeId", "customerInfo", "items", "totalXOF", "status"]
+    },
+    "reviews": {
+      "title": "Review",
+      "description": "Avis vérifié client après livraison ou retrait",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "storeId", "orderId", "customerName", "rating"]
+    },
+    "subscriptionPayments": {
+      "title": "SubscriptionPayment",
+      "description": "Preuve de transaction d'abonnement Moov Flooz ou Yas Mixx soumise par le commerçant",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "merchantId": { "type": "string", "maxLength": 128 },
+        "plan": { "type": "string", "enum": ["starter", "business"] },
+        "period": { "type": "string", "enum": ["monthly", "yearly"] },
+        "amountXOF": { "type": "number" },
+        "provider": { "type": "string", "enum": ["moov_flooz", "yas_mixx"] },
+        "senderPhoneNumber": { "type": "string", "maxLength": 30 },
+        "transactionReference": { "type": "string", "maxLength": 80 },
+        "screenshotProofUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["submitted", "approved", "rejected"] },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "reviewedByAdminId": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "storeId", "merchantId", "plan", "amountXOF", "provider", "transactionReference", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "users",
+      "description": "Profils des utilisateurs et marchands"
+    },
+    "/stores/{storeId}": {
+      "schema": "stores",
+      "description": "Données des boutiques avec configuration Togo et statut d'abonnement"
+    },
+    "/stores/{storeId}/products/{productId}": {
+      "schema": "products",
+      "description": "Articles et gestion des stocks par boutique"
+    },
+    "/stores/{storeId}/orders/{orderId}": {
+      "schema": "orders",
+      "description": "Commandes clients internes et issues de WhatsApp"
+    },
+    "/stores/{storeId}/reviews/{reviewId}": {
+      "schema": "reviews",
+      "description": "Avis vérifiés des acheteurs"
+    },
+    "/subscriptionPayments/{paymentId}": {
+      "schema": "subscriptionPayments",
+      "description": "Preuves de transfert Moov Money / Yas soumises à la validation Super-Admin"
+    }
+  }
+}

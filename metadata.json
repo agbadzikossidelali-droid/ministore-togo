@@ -1,0 +1,6 @@
+{
+  "name": "MINISTORE Togo",
+  "description": "Plateforme SaaS e-commerce multi-tenant pour les commerçants togolais avec gestion multi-boutiques, stocks automatiques, commandes WhatsApp et paiements Flooz & Mixx.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
