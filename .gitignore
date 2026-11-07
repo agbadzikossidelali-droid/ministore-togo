@@ -4,6 +4,9 @@ dist/
 coverage/
 .DS_Store
 *.log
+.aistudio/
+.backups_checkpoint/
+*.backup
 .env*
 !.env.example
 
