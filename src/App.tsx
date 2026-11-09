@@ -18,6 +18,8 @@ import { HomeView } from './views/HomeView';
 import { MerchantDashboardView } from './views/MerchantDashboardView';
 import { OrderTrackingView } from './views/OrderTrackingView';
 import { StorePublicView } from './views/StorePublicView';
+import { PrivacyPolicyView } from './views/PrivacyPolicyView';
+import { DataDeletionView } from './views/DataDeletionView';
 
 const MainAppContent: React.FC = () => {
   const { activeView, isCartOpen, setIsCartOpen, navigateTo } = useStore();
@@ -47,6 +49,10 @@ const MainAppContent: React.FC = () => {
         return <AdminDashboardView />;
       case 'auth':
         return <AuthView initialMode={activeView.mode || 'login'} defaultRole={activeView.defaultRole} />;
+      case 'privacy_policy':
+        return <PrivacyPolicyView />;
+      case 'data_deletion':
+        return <DataDeletionView />;
       default:
         return <HomeView />;
     }

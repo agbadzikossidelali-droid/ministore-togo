@@ -365,8 +365,22 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
                 {store.name.charAt(0)}
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{store.name}</h1>
+                  {userStores.length > 1 && (
+                    <select
+                      value={store.id}
+                      onChange={(e) => setActiveMerchantStoreId(e.target.value)}
+                      className="text-xs bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 font-semibold focus:ring-2 focus:ring-blue-600 outline-none transition-colors cursor-pointer"
+                      title="Changer de boutique active"
+                    >
+                      {userStores.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.city})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
                     store.subscription.plan === 'business'
                       ? 'bg-amber-100 text-amber-800'

@@ -1,8 +1,10 @@
 import React from 'react';
 import { Heart, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import { MOBILE_MONEY_CONFIG, MINISTORE_LOGO_URL } from '../lib/togoData';
+import { useStore } from '../context/StoreContext';
 
 export const Footer: React.FC = () => {
+  const { navigateTo } = useStore();
   return (
     <footer className="bg-slate-900 text-slate-400 text-xs border-t border-slate-800 mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -82,11 +84,25 @@ export const Footer: React.FC = () => {
           <div>
             © {new Date().getFullYear()} MINISTORE Togo. Tous droits réservés. Monnaie : Franc CFA (XOF).
           </div>
-          <div className="flex items-center gap-4 text-slate-400">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1.5 text-slate-400">
+            <button
+              type="button"
+              onClick={() => navigateTo({ type: 'privacy_policy' })}
+              className="hover:text-white transition-colors cursor-pointer text-slate-300 font-medium"
+            >
+              Politique de confidentialité
+            </button>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <button
+              type="button"
+              onClick={() => navigateTo({ type: 'data_deletion' })}
+              className="hover:text-white transition-colors cursor-pointer text-slate-300 font-medium"
+            >
+              Suppression des données
+            </button>
+            <span aria-hidden="true" className="text-slate-600">·</span>
             <span>Sécurité ABAC Firestore</span>
-            <span aria-hidden="true">·</span>
-            <span>Conditions générales de vente</span>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
             <span>Support Togocom & Moov</span>
           </div>
         </div>

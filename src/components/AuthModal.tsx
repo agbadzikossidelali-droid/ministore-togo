@@ -25,12 +25,13 @@ export const AuthModal: React.FC = () => {
     loginWithGoogle,
     loginWithFacebook,
     loginWithEmail,
-    registerWithEmail
+    registerWithEmail,
+    resetPassword
   } = useAuth();
 
   const { navigateTo, showToast } = useStore();
 
-  const [mode, setMode] = useState<'login' | 'register'>(authModalMode || 'login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot_password'>(authModalMode || 'login');
   const [role, setRole] = useState<UserRole>(authModalRole === 'merchant' ? 'merchant' : 'customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +39,7 @@ export const AuthModal: React.FC = () => {
   const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
   const [isLoadingFacebook, setIsLoadingFacebook] = useState(false);
   const [isLoadingEmail, setIsLoadingEmail] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isAuthModalOpen) return null;
@@ -191,6 +193,37 @@ export const AuthModal: React.FC = () => {
     }
   };
 
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !email.includes('@')) {
+      setErrorMessage("Veuillez saisir une adresse e-mail valide.");
+      return;
+    }
+
+    setIsLoadingEmail(true);
+    setErrorMessage(null);
+
+    try {
+      await resetPassword(email.trim());
+      setResetSent(true);
+      showToast("✓ E-mail de réinitialisation envoyé ! Vérifiez votre boîte de réception.");
+    } catch (err: any) {
+      console.warn('Erreur resetPassword:', err);
+      const code = err?.code || '';
+      let msg = "Impossible d'envoyer l'e-mail de réinitialisation.";
+      if (code === 'auth/user-not-found') {
+        msg = "Aucun compte n'est associé à cette adresse e-mail.";
+      } else if (code === 'auth/invalid-email') {
+        msg = "Format d'adresse e-mail invalide.";
+      } else if (err?.message) {
+        msg = err.message;
+      }
+      setErrorMessage(msg);
+    } finally {
+      setIsLoadingEmail(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
       <div
@@ -214,7 +247,11 @@ export const AuthModal: React.FC = () => {
           />
 
           <h3 className="text-xl font-bold tracking-tight">
-            {mode === 'login' ? 'Connexion à MINISTORE Togo' : 'Rejoindre MINISTORE Togo'}
+            {mode === 'login'
+              ? 'Connexion à MINISTORE Togo'
+              : mode === 'register'
+              ? 'Rejoindre MINISTORE Togo'
+              : 'Récupération de mot de passe'}
           </h3>
           <p className="text-xs text-blue-100 mt-1">
             {mode === 'login'
@@ -225,8 +262,90 @@ export const AuthModal: React.FC = () => {
 
         {/* Modal Body */}
         <div className="p-6 space-y-5">
-          {/* Tabs: Se connecter vs S'inscrire */}
-          <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl text-xs font-semibold">
+          {mode === 'forgot_password' ? (
+            <div className="space-y-4">
+              <div className="p-3.5 bg-blue-50/80 rounded-xl border border-blue-200 text-xs text-blue-900 leading-relaxed">
+                Saisissez l'adresse e-mail de votre compte MINISTORE Togo. Vous recevrez un lien officiel Firebase pour réinitialiser votre mot de passe.
+              </div>
+
+              {errorMessage && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="font-semibold leading-snug">{errorMessage}</p>
+                  </div>
+                </div>
+              )}
+
+              {resetSent ? (
+                <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-800 space-y-3 text-center">
+                  <CheckCircle className="w-8 h-8 text-emerald-600 mx-auto" />
+                  <p className="font-bold">E-mail envoyé avec succès !</p>
+                  <p className="text-slate-600">
+                    Vérifiez votre boîte de réception (et vos spams) à l'adresse <strong>{email}</strong> puis suivez le lien reçu.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('login');
+                      setResetSent(false);
+                      setErrorMessage(null);
+                    }}
+                    className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                  >
+                    Retour à la connexion
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Votre adresse e-mail
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="votre.email@gmail.com"
+                        className="w-full text-xs pl-9 pr-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isLoadingEmail}
+                    className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {isLoadingEmail ? (
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <span>Envoyer le lien de réinitialisation</span>
+                    )}
+                  </button>
+
+                  <div className="text-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('login');
+                        setErrorMessage(null);
+                      }}
+                      className="text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                    >
+                      ← Annuler et revenir à la connexion
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* Tabs: Se connecter vs S'inscrire */}
+              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl text-xs font-semibold">
             <button
               type="button"
               onClick={() => {
@@ -418,6 +537,22 @@ export const AuthModal: React.FC = () => {
               </div>
             </div>
 
+            {mode === 'login' && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot_password');
+                    setErrorMessage(null);
+                    setResetSent(false);
+                  }}
+                  className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
+                >
+                  Mot de passe oublié ?
+                </button>
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={isLoadingEmail}
@@ -433,6 +568,8 @@ export const AuthModal: React.FC = () => {
               )}
             </button>
           </form>
+          </>
+          )}
 
           {/* Security guarantee */}
           <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">

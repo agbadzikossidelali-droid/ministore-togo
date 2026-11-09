@@ -5,7 +5,7 @@ import {
   signOut as firebaseSignOut,
   User as FirebaseUser
 } from 'firebase/auth';
-import { auth, googleAuthProvider, facebookAuthProvider, testFirebaseConnection, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from '../lib/firebase';
+import { auth, googleAuthProvider, facebookAuthProvider, testFirebaseConnection, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail } from '../lib/firebase';
 import {
   getUserProfileFromFirestore,
   syncUserProfileToFirestore
@@ -32,6 +32,7 @@ interface AuthContextType {
   loginWithFacebook: (targetRole?: UserRole) => Promise<UserProfile>;
   loginWithEmail: (email: string, password: string) => Promise<UserProfile>;
   registerWithEmail: (email: string, password: string, name?: string, role?: UserRole) => Promise<UserProfile>;
+  resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -402,7 +403,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentUser(user);
   };
 
-  // 7. Logout
+  // 7. Reset Password
+  const resetPassword = async (email: string): Promise<void> => {
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (err: any) {
+      console.warn('Erreur Firebase sendPasswordResetEmail:', err?.code, err?.message);
+      throw err;
+    }
+  };
+
+  // 8. Logout
   const logout = async () => {
     try {
       await firebaseSignOut(auth);
@@ -441,6 +452,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginWithFacebook,
         loginWithEmail,
         registerWithEmail,
+        resetPassword,
         logout
       }}
     >

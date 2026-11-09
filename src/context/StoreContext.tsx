@@ -37,7 +37,43 @@ type ActiveView =
   | { type: 'order_tracking'; orderCode: string }
   | { type: 'merchant_dashboard'; tab?: 'overview' | 'products' | 'orders' | 'subscription' | 'settings' }
   | { type: 'admin_dashboard'; tab?: 'payments' | 'stores' | 'metrics' }
-  | { type: 'auth'; mode?: 'login' | 'register'; defaultRole?: UserRole };
+  | { type: 'auth'; mode?: 'login' | 'register'; defaultRole?: UserRole }
+  | { type: 'privacy_policy' }
+  | { type: 'data_deletion' };
+
+function getViewFromPath(pathname: string): ActiveView {
+  if (pathname === '/politique-confidentialite') {
+    return { type: 'privacy_policy' };
+  }
+  if (pathname === '/suppression-donnees') {
+    return { type: 'data_deletion' };
+  }
+  if (pathname.startsWith('/boutique/')) {
+    const slug = pathname.replace('/boutique/', '').trim();
+    if (slug) return { type: 'store_public', slug };
+  }
+  if (pathname.startsWith('/suivi/')) {
+    const orderCode = pathname.replace('/suivi/', '').trim();
+    if (orderCode) return { type: 'order_tracking', orderCode };
+  }
+  return { type: 'home' };
+}
+
+function getPathFromView(view: ActiveView): string {
+  switch (view.type) {
+    case 'privacy_policy':
+      return '/politique-confidentialite';
+    case 'data_deletion':
+      return '/suppression-donnees';
+    case 'store_public':
+      return `/boutique/${view.slug}`;
+    case 'order_tracking':
+      return `/suivi/${view.orderCode}`;
+    case 'home':
+    default:
+      return '/';
+  }
+}
 
 interface StoreContextType {
   activeView: ActiveView;
@@ -80,7 +116,23 @@ const StoreContext = createContext<StoreContextType | undefined>(undefined);
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser, firebaseUser, isAdmin, isMerchant, isFirebaseConnected } = useAuth();
 
-  const [activeView, setActiveView] = useState<ActiveView>({ type: 'home' });
+  const [activeView, setActiveView] = useState<ActiveView>(() => {
+    if (typeof window !== 'undefined' && window.location) {
+      return getViewFromPath(window.location.pathname);
+    }
+    return { type: 'home' };
+  });
+
+  // Listen to browser navigation (back/forward and deep links)
+  useEffect(() => {
+    const handlePopState = () => {
+      if (typeof window !== 'undefined') {
+        setActiveView(getViewFromPath(window.location.pathname));
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
   const [stores, setStores] = useState<Store[]>(() => miniStoreEngine.getStores());
   const [products, setProducts] = useState<Product[]>(() => miniStoreEngine.getProducts());
   const [orders, setOrders] = useState<Order[]>(() => miniStoreEngine.getOrders());
@@ -235,9 +287,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, 4000);
   };
 
-  const navigateTo = (view: ActiveView) => {
+  const navigateTo = (view: ActiveView, updateHistory = true) => {
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (updateHistory && typeof window !== 'undefined' && window.history) {
+      const targetPath = getPathFromView(view);
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState(view, '', targetPath);
+      }
+    }
   };
 
   // Cart operations
