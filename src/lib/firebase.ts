@@ -9,8 +9,21 @@ import {
   sendPasswordResetEmail
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer, setLogLevel } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
-import firebaseConfig from '../../firebase-applet-config.json';
+import {
+  detectClientEnvironment,
+  resolveClientFirebaseConfig,
+  type ClientFirebaseConfig
+} from './firebaseConfigResolver';
+
+declare const __MINISTORE_BUILD_ENV__: string | undefined;
+declare const __MINISTORE_PROD_CONFIG__: Partial<ClientFirebaseConfig> | null | undefined;
+
+declare global {
+  interface Window {
+    __MINISTORE_ENV__?: string;
+    __MINISTORE_FIREBASE_CONFIG__?: Partial<ClientFirebaseConfig> | null;
+  }
+}
 
 export {
   signInWithEmailAndPassword,
@@ -22,18 +35,43 @@ export {
 // Silence offline transition warnings from Firestore SDK
 setLogLevel('silent');
 
-// Initialize Firebase App
-export const firebaseApp = initializeApp(firebaseConfig);
+const viteEnv =
+  typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string | undefined> }).env
+    ? (import.meta as { env: Record<string, string | undefined> }).env
+    : {};
 
-// Initialize Cloud Firestore with the configured Database ID
-// CRITICAL: The app requires the explicit database ID per Skill guidelines
-export const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+const detectedEnv = detectClientEnvironment({
+  runtimeEnv: typeof window !== 'undefined' ? window.__MINISTORE_ENV__ : null,
+  viteAppEnv: viteEnv.VITE_APP_ENV,
+  buildEnv: typeof __MINISTORE_BUILD_ENV__ !== 'undefined' ? __MINISTORE_BUILD_ENV__ : null,
+  hostname: typeof window !== 'undefined' ? window.location.hostname : null
+});
+
+const prodFallback =
+  detectedEnv === 'production' && typeof __MINISTORE_PROD_CONFIG__ !== 'undefined'
+    ? __MINISTORE_PROD_CONFIG__
+    : null;
+
+const resolvedFirebase = resolveClientFirebaseConfig({
+  environment: detectedEnv,
+  runtimeConfig: typeof window !== 'undefined' ? window.__MINISTORE_FIREBASE_CONFIG__ : null,
+  viteEnv,
+  prodFallbackConfig: prodFallback
+});
+
+export const clientFirebaseEnvironment = resolvedFirebase.environment;
+export const isFirebaseConfiguredForEnv = resolvedFirebase.isConfigured;
+
+// Initialize Firebase App strictly against active environment
+export const firebaseApp = initializeApp(resolvedFirebase.config);
+
+// Base (default) en DEVELOPMENT => getFirestore(app) sans second argument ; base nommée en PRODUCTION
+export const db = resolvedFirebase.isDefaultDatabase
+  ? getFirestore(firebaseApp)
+  : getFirestore(firebaseApp, resolvedFirebase.config.firestoreDatabaseId);
 
 // Initialize Firebase Authentication
 export const auth = getAuth(firebaseApp);
-
-// Initialize Firebase Storage
-export const storage = getStorage(firebaseApp);
 
 // Google Auth Provider configured for popups
 export const googleAuthProvider = new GoogleAuthProvider();
@@ -80,6 +118,13 @@ export interface FirestoreErrorInfo {
   };
 }
 
+function maskEmailForLog(email?: string | null): string | null | undefined {
+  if (!email) return email;
+  const atIdx = email.indexOf('@');
+  if (atIdx <= 1) return '***';
+  return `${email[0]}***${email.slice(atIdx)}`;
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -89,14 +134,18 @@ export function handleFirestoreError(
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
       userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
+      email: clientFirebaseEnvironment === 'production'
+        ? maskEmailForLog(auth.currentUser?.email)
+        : auth.currentUser?.email,
       emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
       tenantId: auth.currentUser?.tenantId,
       providerInfo:
         auth.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
-          email: provider.email,
+          email: clientFirebaseEnvironment === 'production'
+            ? maskEmailForLog(provider.email)
+            : provider.email,
         })) || [],
     },
     operationType,
@@ -110,6 +159,13 @@ export function handleFirestoreError(
  * Validate Connection to Firestore on boot
  */
 export async function testFirebaseConnection(): Promise<{ isConnected: boolean; message: string }> {
+  if (!isFirebaseConfiguredForEnv) {
+    return {
+      isConnected: false,
+      message: `Mode local (${clientFirebaseEnvironment}) : configuration Firebase requise`
+    };
+  }
+
   try {
     const timeoutPromise = new Promise<{ isConnected: boolean; message: string }>((_, reject) =>
       setTimeout(() => reject(new Error('Timeout de test de connexion')), 3500)

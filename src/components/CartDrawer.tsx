@@ -1,8 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight,
-  CheckCircle,
-  Clock,
   MapPin,
   MessageCircle,
   Minus,
@@ -16,6 +13,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import {
+  DEFAULT_PRODUCT_IMAGE_URL,
   formatXOF,
   LOME_NEIGHBORHOODS,
   TOGO_CITIES,
@@ -40,23 +38,82 @@ export const CartDrawer: React.FC = () => {
   } = useStore();
 
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('delivery');
+  const [selectedZoneId, setSelectedZoneId] = useState<string>('');
   const [fullName, setFullName] = useState(currentUser?.displayName || '');
-  const [phone, setPhone] = useState(currentUser?.phoneNumber || '+228 90 ');
+  const [phone, setPhone] = useState(currentUser?.phoneNumber || '+228 ');
   const [city, setCity] = useState('Lomé');
   const [neighborhood, setNeighborhood] = useState<string>(LOME_NEIGHBORHOODS[0]);
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!isCartOpen) return null;
+  const clientRequestIdRef = useRef<string>(
+    `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+  );
+  const cartSignature = cart
+    .map((i) => `${i.product.id}:${i.selectedVariant?.id || 'base'}:${i.quantity}`)
+    .join('|');
 
-  // Group items by store if any (in normal flows, buyers order from 1 store)
+  useEffect(() => {
+    clientRequestIdRef.current = `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  }, [cartSignature, deliveryMode, selectedZoneId]);
+
   const storeId = cart.length > 0 ? cart[0].product.storeId : undefined;
   const store = stores.find((s) => s.id === storeId);
 
-  // Delivery fee calculation
-  const deliveryFee = deliveryMode === 'delivery' ? (store?.deliverySettings.zones[0]?.feeXOF || 1000) : 0;
+  // Sync user identity once authenticated
+  useEffect(() => {
+    if (currentUser?.displayName && !fullName.trim()) {
+      setFullName(currentUser.displayName);
+    }
+    if (currentUser?.phoneNumber && (!phone.trim() || phone.trim() === '+228')) {
+      setPhone(currentUser.phoneNumber);
+    }
+  }, [currentUser]);
+
+  // Sync delivery mode & selected zone with active store configuration
+  useEffect(() => {
+    if (!store) return;
+    const zones = store.deliverySettings.zones || [];
+    if (zones.length > 0 && !zones.some((z) => z.id === selectedZoneId)) {
+      setSelectedZoneId(zones[0].id);
+    } else if (zones.length === 0) {
+      setSelectedZoneId('');
+    }
+
+    const homeAllowed = store.deliverySettings.homeDeliveryEnabled !== false;
+    const pickupAllowed = store.deliverySettings.pickupEnabled !== false;
+    if (deliveryMode === 'delivery' && !homeAllowed && pickupAllowed) {
+      setDeliveryMode('pickup');
+    } else if (deliveryMode === 'pickup' && !pickupAllowed && homeAllowed) {
+      setDeliveryMode('delivery');
+    }
+  }, [store?.id, store?.deliverySettings.homeDeliveryEnabled, store?.deliverySettings.pickupEnabled]);
+
+  if (!isCartOpen) return null;
+
+  const zones = store?.deliverySettings.zones || [];
+  const selectedZone = zones.find((z) => z.id === selectedZoneId) || zones[0];
+  const homeDeliveryEnabled = store?.deliverySettings.homeDeliveryEnabled !== false;
+  const pickupEnabled = store?.deliverySettings.pickupEnabled !== false;
+
+  // Delivery fee calculation (supports 0 XOF free zones properly via nullish coalescing)
+  const deliveryFee = deliveryMode === 'delivery' ? (selectedZone?.feeXOF ?? 1000) : 0;
   const totalAmountXOF = cartTotalXOF + deliveryFee;
+
+  const handleCityChange = (nextCity: string) => {
+    setCity(nextCity);
+    if (nextCity === 'Lomé') {
+      if (!LOME_NEIGHBORHOODS.includes(neighborhood as any)) {
+        setNeighborhood(LOME_NEIGHBORHOODS[0]);
+      }
+    } else {
+      if (LOME_NEIGHBORHOODS.includes(neighborhood as any)) {
+        setNeighborhood('Centre-ville');
+      }
+    }
+  };
 
   const validateForm = (): boolean => {
     if (!fullName.trim()) {
@@ -68,26 +125,38 @@ export const CartDrawer: React.FC = () => {
       setErrorMsg('Numéro togolais invalide. Format attendu : 8 chiffres (ex: 90 12 34 56 ou 70 12 34 56).');
       return false;
     }
-    if (deliveryMode === 'delivery' && !address.trim()) {
-      setErrorMsg('Veuillez préciser votre repère ou adresse de livraison au Togo.');
-      return false;
+    if (deliveryMode === 'delivery') {
+      if (!neighborhood.trim()) {
+        setErrorMsg('Veuillez préciser votre quartier ou secteur au Togo.');
+        return false;
+      }
+      if (!address.trim()) {
+        setErrorMsg('Veuillez préciser votre repère ou adresse de livraison au Togo.');
+        return false;
+      }
     }
     setErrorMsg(null);
     return true;
   };
 
-  const handleCheckout = (launchWhatsApp = false) => {
-    if (cart.length === 0 || !store) return;
+  const handleCheckout = async (launchWhatsApp = false) => {
+    if (cart.length === 0 || !store || isSubmitting) return;
     if (!validateForm()) return;
 
+    const phoneVal = validateTogolesePhone(phone);
+    const effectiveNeighborhood = deliveryMode === 'pickup' ? (store.neighborhood || 'Boutique') : neighborhood.trim();
+    const deliveryNotePrefix =
+      deliveryMode === 'delivery' && selectedZone ? `Zone: ${selectedZone.name}` : '';
+    const mergedNotes = [deliveryNotePrefix, notes.trim()].filter(Boolean).join(' · ').slice(0, 300);
+
     const customerInfo: CustomerOrderInfo = {
-      fullName: fullName.trim(),
-      phone: phone.trim(),
-      email: currentUser?.email,
-      city,
-      neighborhood,
-      deliveryAddress: deliveryMode === 'delivery' ? address.trim() : undefined,
-      notes: notes.trim() || undefined
+      fullName: fullName.trim().slice(0, 100),
+      phone: phoneVal.cleaned,
+      email: currentUser?.email || undefined,
+      city: deliveryMode === 'pickup' ? store.city : city,
+      neighborhood: effectiveNeighborhood.slice(0, 100),
+      deliveryAddress: deliveryMode === 'delivery' ? address.trim().slice(0, 250) : undefined,
+      notes: mergedNotes || undefined
     };
 
     const items: OrderItem[] = cart.map((item) => ({
@@ -105,19 +174,24 @@ export const CartDrawer: React.FC = () => {
       imageUrl: item.product.images[0]?.url
     }));
 
+    setIsSubmitting(true);
+    setErrorMsg(null);
     try {
-      const newOrder = createOrder({
+      const newOrder = await createOrder({
         storeId: store.id,
         customerId: currentUser?.uid,
         customerInfo,
         items,
         deliveryMode,
+        deliveryZoneId: deliveryMode === 'delivery' ? selectedZone?.id : undefined,
         deliveryFeeXOF: deliveryFee,
         subtotalXOF: cartTotalXOF,
         totalXOF: totalAmountXOF,
-        source: launchWhatsApp ? 'whatsapp_direct' : 'web_internal'
+        source: launchWhatsApp ? 'whatsapp_direct' : 'web_internal',
+        clientRequestId: clientRequestIdRef.current
       });
 
+      clientRequestIdRef.current = `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       setIsCartOpen(false);
 
       if (launchWhatsApp && store.whatsappNumber) {
@@ -128,7 +202,9 @@ export const CartDrawer: React.FC = () => {
 
       navigateTo({ type: 'order_tracking', orderCode: newOrder.orderCode });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Une erreur est survenue.');
+      setErrorMsg(err instanceof Error ? err.message : 'Une erreur est survenue lors de la validation.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -136,28 +212,28 @@ export const CartDrawer: React.FC = () => {
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
       <div
-        onClick={() => setIsCartOpen(false)}
+        onClick={() => !isSubmitting && setIsCartOpen(false)}
         className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
       />
 
       {/* Drawer Container */}
       <div className="relative w-full max-w-lg bg-white h-full shadow-2xl flex flex-col z-10 overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-[#FCFBF7]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white">
+            <div className="w-8 h-8 rounded-lg bg-[#0F5132] flex items-center justify-center text-white">
               <ShoppingBag className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Mon Panier</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-base font-bold text-stone-900">Mon Panier</h2>
+              <p className="text-xs text-stone-500">
                 {cartCount} article{cartCount > 1 ? 's' : ''} {store ? `· ${store.name}` : ''}
               </p>
             </div>
           </div>
           <button
-            onClick={() => setIsCartOpen(false)}
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60"
+            onClick={() => !isSubmitting && setIsCartOpen(false)}
+            className="p-2 text-stone-400 hover:text-stone-600 rounded-lg hover:bg-stone-200/60 cursor-pointer"
             aria-label="Fermer"
           >
             <X className="w-5 h-5" />
@@ -168,16 +244,16 @@ export const CartDrawer: React.FC = () => {
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6">
           {cart.length === 0 ? (
             <div className="py-16 text-center">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#F7F2E8] flex items-center justify-center text-stone-400">
                 <ShoppingBag className="w-8 h-8" />
               </div>
-              <h3 className="text-base font-semibold text-slate-900 mb-1">Votre panier est vide</h3>
-              <p className="text-xs text-slate-500 max-w-xs mx-auto mb-6">
+              <h3 className="text-base font-semibold text-stone-900 mb-1">Votre panier est vide</h3>
+              <p className="text-xs text-stone-500 max-w-xs mx-auto mb-6">
                 Découvrez les boutiques togolaises et ajoutez des articles à votre panier.
               </p>
               <button
                 onClick={() => setIsCartOpen(false)}
-                className="px-5 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg"
+                className="px-5 py-2.5 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#0A3822] rounded-xl cursor-pointer"
               >
                 Continuer mes achats
               </button>
@@ -186,20 +262,26 @@ export const CartDrawer: React.FC = () => {
             <>
               {/* Itemized List */}
               <div className="space-y-3">
-                <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                <div className="text-xs font-semibold text-stone-400 uppercase tracking-wider">
                   Articles sélectionnés
                 </div>
                 {cart.map((item, idx) => {
-                  const itemImg = item.product.images[0]?.url;
+                  const mainImg = item.product.images.find((i) => i.isMain) || item.product.images[0];
+                  const itemImg = mainImg?.url || DEFAULT_PRODUCT_IMAGE_URL;
                   return (
                     <div
                       key={`${item.product.id}_${item.selectedVariant?.id || 'base'}`}
-                      className="p-3 rounded-lg border border-slate-200 bg-white flex gap-3 items-center"
+                      className="p-3 rounded-xl border border-stone-200 bg-white flex gap-3 items-center"
                     >
                       <img
                         src={itemImg}
                         alt={item.product.title}
-                        className="w-16 h-16 object-cover rounded-md bg-slate-100 shrink-0"
+                        onError={(e) => {
+                          if (!e.currentTarget.src.endsWith(DEFAULT_PRODUCT_IMAGE_URL)) {
+                            e.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                          }
+                        }}
+                        className="w-16 h-16 object-cover rounded-lg bg-[#F7F2E8] shrink-0"
                       />
                       <div className="flex-1 min-w-0">
                         <h4 className="text-xs font-semibold text-slate-900 truncate">
@@ -232,7 +314,16 @@ export const CartDrawer: React.FC = () => {
                           </span>
                           <button
                             onClick={() => updateCartQuantity(idx, item.quantity + 1)}
-                            className="p-1.5 text-slate-600 hover:bg-slate-100"
+                            disabled={
+                              item.quantity >=
+                              Math.min(
+                                50,
+                                item.selectedVariant
+                                  ? item.selectedVariant.stockQuantity
+                                  : item.product.stockQuantity
+                              )
+                            }
+                            className="p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed"
                             aria-label="Augmenter"
                           >
                             <Plus className="w-3 h-3" />
@@ -259,42 +350,75 @@ export const CartDrawer: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
+                    disabled={!homeDeliveryEnabled}
                     onClick={() => setDeliveryMode('delivery')}
-                    className={`p-3 rounded-lg border text-left transition-all ${
-                      deliveryMode === 'delivery'
-                        ? 'border-blue-600 bg-blue-50/50 text-blue-900 ring-1 ring-blue-600'
-                        : 'border-slate-200 hover:border-slate-300'
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      !homeDeliveryEnabled
+                        ? 'opacity-45 cursor-not-allowed border-stone-200 bg-stone-50'
+                        : deliveryMode === 'delivery'
+                        ? 'border-[#0F5132] bg-emerald-50/60 text-stone-900 ring-1 ring-[#0F5132]'
+                        : 'border-stone-200 hover:border-stone-300'
                     }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <Truck className="w-4 h-4 text-blue-600" />
+                      <Truck className="w-4 h-4 text-[#0F5132]" />
                       <span className="text-xs font-bold">Livraison Togo</span>
                     </div>
-                    <p className="text-[11px] text-slate-500">À domicile ou au bureau</p>
-                    <p className="text-xs font-mono font-semibold text-slate-900 mt-1">
-                      + {formatXOF(store?.deliverySettings.zones[0]?.feeXOF || 1000)}
+                    <p className="text-[11px] text-stone-500">
+                      {homeDeliveryEnabled ? 'À domicile ou au bureau' : 'Indisponible'}
                     </p>
+                    {homeDeliveryEnabled && (
+                      <p className="text-xs font-mono font-semibold text-stone-900 mt-1">
+                        {selectedZone?.feeXOF === 0 ? 'Gratuit' : `+ ${formatXOF(selectedZone?.feeXOF ?? 1000)}`}
+                      </p>
+                    )}
                   </button>
 
                   <button
                     type="button"
+                    disabled={!pickupEnabled}
                     onClick={() => setDeliveryMode('pickup')}
-                    className={`p-3 rounded-lg border text-left transition-all ${
-                      deliveryMode === 'pickup'
-                        ? 'border-blue-600 bg-blue-50/50 text-blue-900 ring-1 ring-blue-600'
-                        : 'border-slate-200 hover:border-slate-300'
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      !pickupEnabled
+                        ? 'opacity-45 cursor-not-allowed border-stone-200 bg-stone-50'
+                        : deliveryMode === 'pickup'
+                        ? 'border-[#0F5132] bg-emerald-50/60 text-stone-900 ring-1 ring-[#0F5132]'
+                        : 'border-stone-200 hover:border-stone-300'
                     }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <Store className="w-4 h-4 text-blue-600" />
+                      <Store className="w-4 h-4 text-[#0F5132]" />
                       <span className="text-xs font-bold">Retrait Boutique</span>
                     </div>
-                    <p className="text-[11px] text-slate-500">Click & Collect</p>
-                    <p className="text-xs font-mono font-semibold text-emerald-600 mt-1">
-                      Gratuit (0 FCFA)
+                    <p className="text-[11px] text-stone-500">
+                      {pickupEnabled ? 'Click & Collect' : 'Indisponible'}
                     </p>
+                    {pickupEnabled && (
+                      <p className="text-xs font-mono font-semibold text-[#0F5132] mt-1">
+                        Gratuit (0 FCFA)
+                      </p>
+                    )}
                   </button>
                 </div>
+
+                {deliveryMode === 'delivery' && zones.length > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Zone de livraison proposée par {store?.name}
+                    </label>
+                    <select
+                      value={selectedZone?.id || ''}
+                      onChange={(e) => setSelectedZoneId(e.target.value)}
+                      className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                    >
+                      {zones.map((z) => (
+                        <option key={z.id} value={z.id}>
+                          {z.name} — {formatXOF(z.feeXOF)} ({z.estimatedTime})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {deliveryMode === 'pickup' && store?.deliverySettings.pickupAddress && (
                   <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start gap-2">
@@ -347,7 +471,7 @@ export const CartDrawer: React.FC = () => {
                         </label>
                         <select
                           value={city}
-                          onChange={(e) => setCity(e.target.value)}
+                          onChange={(e) => handleCityChange(e.target.value)}
                           className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
                         >
                           {TOGO_CITIES.map((c) => (
@@ -360,19 +484,29 @@ export const CartDrawer: React.FC = () => {
 
                       <div>
                         <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Quartier de Lomé *
+                          {city === 'Lomé' ? 'Quartier de Lomé *' : `Quartier / Secteur (${city}) *`}
                         </label>
-                        <select
-                          value={neighborhood}
-                          onChange={(e) => setNeighborhood(e.target.value)}
-                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
-                        >
-                          {LOME_NEIGHBORHOODS.map((q) => (
-                            <option key={q} value={q}>
-                              {q}
-                            </option>
-                          ))}
-                        </select>
+                        {city === 'Lomé' ? (
+                          <select
+                            value={neighborhood}
+                            onChange={(e) => setNeighborhood(e.target.value)}
+                            className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-600"
+                          >
+                            {LOME_NEIGHBORHOODS.map((q) => (
+                              <option key={q} value={q}>
+                                {q}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            value={neighborhood}
+                            onChange={(e) => setNeighborhood(e.target.value)}
+                            placeholder={`Ex: Centre ${city}`}
+                            className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-600"
+                          />
+                        )}
                       </div>
                     </div>
 
@@ -430,13 +564,13 @@ export const CartDrawer: React.FC = () => {
                   {deliveryFee > 0 ? formatXOF(deliveryFee) : 'Gratuit'}
                 </span>
               </div>
-              <div className="flex justify-between text-sm font-bold text-slate-900 pt-2 border-t border-slate-200">
+              <div className="flex justify-between text-sm font-bold text-stone-900 pt-2 border-t border-stone-200">
                 <span>Total à régler</span>
-                <span className="font-mono text-base text-blue-700 tabular-nums">
+                <span className="font-mono text-base text-[#0F5132] tabular-nums">
                   {formatXOF(totalAmountXOF)}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 italic text-right">
+              <p className="text-[11px] text-stone-500 italic text-right">
                 Paiement direct à la livraison ou par Flooz/Mixx au commerçant
               </p>
             </div>
@@ -446,21 +580,23 @@ export const CartDrawer: React.FC = () => {
               {/* Option A: Hybrid Web + WhatsApp */}
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => handleCheckout(true)}
-                className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[44px] py-3 px-4 bg-[#0F5132] hover:bg-[#0A3822] disabled:opacity-60 text-white font-semibold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" />
-                <span className="truncate">Commander sur WhatsApp</span>
+                <span className="truncate">{isSubmitting ? 'Envoi...' : 'Commander sur WhatsApp'}</span>
               </button>
 
               {/* Option B: Standard In-App Order */}
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => handleCheckout(false)}
-                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[44px] py-3 px-4 bg-[#EAB308] hover:bg-yellow-400 disabled:opacity-60 text-stone-950 font-bold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4 shrink-0" />
-                <span className="truncate">Valider sur MINISTORE</span>
+                <span className="truncate">{isSubmitting ? 'Validation...' : 'Valider sur MINISTORE'}</span>
               </button>
             </div>
           </div>

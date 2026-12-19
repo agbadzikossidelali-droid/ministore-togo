@@ -22,14 +22,14 @@ export const DataDeletionView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#FCFBF7] py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
         {/* Navigation back */}
         <div className="mb-6">
           <button
             type="button"
             onClick={() => navigateTo({ type: 'home' })}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F5132] hover:text-[#0A3822] bg-white px-3 py-2 rounded-xl border border-stone-200 shadow-xs transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Retour à l'accueil</span>
@@ -37,12 +37,12 @@ export const DataDeletionView: React.FC = () => {
         </div>
 
         {/* Header Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-sm mb-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-6 border-b border-slate-100">
+        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-stone-200 shadow-sm mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-6 border-b border-stone-100">
             <img
               src={MINISTORE_LOGO_URL}
               alt="Logo MINISTORE Togo"
-              className="w-16 h-16 rounded-2xl object-contain bg-slate-50 p-2 border border-slate-200 shadow-xs shrink-0"
+              className="w-16 h-16 rounded-2xl object-contain bg-[#FDF4DE] p-2 border border-stone-200 shadow-xs shrink-0"
             />
             <div>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold uppercase tracking-wider mb-2">
@@ -153,7 +153,7 @@ export const DataDeletionView: React.FC = () => {
                   <strong className="text-slate-800">Boutiques et Catalogues (pour les commerçants) :</strong> L'ensemble de vos boutiques créées, vos catégories, vos fiches produits, descriptions, prix et variantes.
                 </li>
                 <li>
-                  <strong className="text-slate-800">Fichiers multimédias :</strong> Toutes les photos de produits, logos et bannières hébergées sur Firebase Storage.
+                  <strong className="text-slate-800">Fichiers multimédias :</strong> Toutes les photos de produits, logos, bannières et justificatifs hébergés dans notre espace de stockage cloud sécurisé (Cloudinary).
                 </li>
                 <li>
                   <strong className="text-slate-800">Historique des commandes et avis :</strong> Vos informations de livraison, avis clients et justificatifs archivés.

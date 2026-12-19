@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
   CheckCircle,
+  Eye,
+  EyeOff,
   Lock,
   Mail,
   ShieldCheck,
@@ -11,6 +13,7 @@ import {
   User,
   X
 } from 'lucide-react';
+import { FACEBOOK_LOGIN_ENABLED } from '../config/authConfig';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { MINISTORE_LOGO_URL } from '../lib/togoData';
@@ -35,12 +38,22 @@ export const AuthModal: React.FC = () => {
   const [role, setRole] = useState<UserRole>(authModalRole === 'merchant' ? 'merchant' : 'customer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
   const [isLoadingFacebook, setIsLoadingFacebook] = useState(false);
   const [isLoadingEmail, setIsLoadingEmail] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isAuthModalOpen) {
+      setMode(authModalMode || 'login');
+      setRole(authModalRole === 'merchant' ? 'merchant' : 'customer');
+      setErrorMessage(null);
+      setResetSent(false);
+    }
+  }, [isAuthModalOpen, authModalMode, authModalRole]);
 
   if (!isAuthModalOpen) return null;
 
@@ -54,7 +67,7 @@ export const AuthModal: React.FC = () => {
       closeAuthModal();
 
       // Redirection vers son espace personnel
-      if (user.role === 'admin' || user.email === 'agbadzikossidelali@gmail.com') {
+      if (user.role === 'admin') {
         navigateTo({ type: 'admin_dashboard' });
       } else if (user.role === 'merchant') {
         navigateTo({ type: 'merchant_dashboard' });
@@ -67,7 +80,11 @@ export const AuthModal: React.FC = () => {
       let msg = "Échec de l'authentification avec Google.";
 
       if (code === 'auth/account-exists-with-different-credential') {
-        msg = "Un compte existe déjà avec cette même adresse e-mail via Facebook (ou un autre fournisseur). Veuillez vous connecter avec ce fournisseur.";
+        msg = FACEBOOK_LOGIN_ENABLED
+          ? "Un compte existe déjà avec cette même adresse e-mail via une autre méthode (Facebook ou e-mail). Veuillez utiliser cette méthode."
+          : "Un compte existe déjà avec cette même adresse e-mail. Connectez-vous avec votre adresse e-mail et mot de passe.";
+      } else if (code === 'auth/user-cancelled' || code === 'auth/redirect-cancelled-by-user') {
+        msg = "La connexion Google a été annulée. Veuillez réessayer ou vous connecter par e-mail.";
       } else if (code === 'auth/popup-closed-by-user') {
         msg = "La fenêtre de connexion Google a été fermée avant la finalisation. Veuillez réessayer.";
       } else if (code === 'auth/popup-blocked') {
@@ -75,10 +92,10 @@ export const AuthModal: React.FC = () => {
       } else if (code === 'auth/cancelled-popup-request') {
         msg = "Une seule tentative de connexion peut être traitée à la fois. Veuillez réessayer.";
       } else if (code === 'auth/unauthorized-domain') {
-        msg = "Ce domaine d'hébergement n'est pas autorisé dans la console Firebase. Veuillez ajouter ce domaine dans Firebase Console > Authentication > Settings > Authorized Domains.";
+        msg = "La connexion rapide est temporairement indisponible sur ce domaine. Utilisez votre adresse e-mail ou réessayez plus tard.";
       } else if (code === 'auth/network-request-failed') {
-        msg = "Impossible de joindre les serveurs Google. Vérifiez votre connexion Internet.";
-      } else if (err?.message) {
+        msg = "Impossible de joindre le service d'authentification. Vérifiez votre connexion Internet.";
+      } else if (err?.message && !String(err.message).startsWith('Firebase:')) {
         msg = err.message;
       }
 
@@ -98,7 +115,7 @@ export const AuthModal: React.FC = () => {
       closeAuthModal();
 
       // Redirection vers son espace personnel
-      if (user.role === 'admin' || user.email === 'agbadzikossidelali@gmail.com') {
+      if (user.role === 'admin') {
         navigateTo({ type: 'admin_dashboard' });
       } else if (user.role === 'merchant') {
         navigateTo({ type: 'merchant_dashboard' });
@@ -112,6 +129,8 @@ export const AuthModal: React.FC = () => {
 
       if (code === 'auth/account-exists-with-different-credential') {
         msg = "Un compte existe déjà avec cette même adresse e-mail via Google (ou une autre méthode de connexion). Veuillez vous connecter avec Google.";
+      } else if (code === 'auth/user-cancelled' || code === 'auth/redirect-cancelled-by-user') {
+        msg = "Accès Facebook refusé ou annulé. Acceptez les autorisations demandées pour continuer, ou utilisez Google ou votre e-mail (si le problème persiste pour tous les utilisateurs, vérifiez le mode En ligne et les autorisations de l'app Meta).";
       } else if (code === 'auth/popup-closed-by-user') {
         msg = "La fenêtre de connexion Facebook a été fermée avant la finalisation. Veuillez réessayer.";
       } else if (code === 'auth/popup-blocked') {
@@ -161,7 +180,7 @@ export const AuthModal: React.FC = () => {
 
       closeAuthModal();
 
-      if (user.role === 'admin' || user.email === 'agbadzikossidelali@gmail.com') {
+      if (user.role === 'admin') {
         navigateTo({ type: 'admin_dashboard' });
       } else if (user.role === 'merchant') {
         navigateTo({ type: 'merchant_dashboard' });
@@ -231,10 +250,10 @@ export const AuthModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header decoration */}
-        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-6 text-white text-center relative">
+        <div className="bg-gradient-to-r from-[#0F5132] via-[#0B3D25] to-[#082B1A] p-6 text-white text-center relative">
           <button
             onClick={closeAuthModal}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
             title="Fermer"
           >
             <X className="w-4 h-4" />
@@ -243,7 +262,7 @@ export const AuthModal: React.FC = () => {
           <img
             src={MINISTORE_LOGO_URL}
             alt="Logo MINISTORE Togo"
-            className="w-14 h-14 rounded-2xl object-contain bg-white p-1.5 mx-auto mb-3 shadow-lg border-2 border-white/40"
+            className="w-14 h-14 rounded-2xl object-contain bg-[#FDF4DE] p-1.5 mx-auto mb-3 shadow-lg border-2 border-white/40"
           />
 
           <h3 className="text-xl font-bold tracking-tight">
@@ -253,7 +272,7 @@ export const AuthModal: React.FC = () => {
               ? 'Rejoindre MINISTORE Togo'
               : 'Récupération de mot de passe'}
           </h3>
-          <p className="text-xs text-blue-100 mt-1">
+          <p className="text-xs text-emerald-100 mt-1">
             {mode === 'login'
               ? 'Accédez à vos boutiques, stocks et commandes'
               : 'Lancez votre boutique en ligne sans commission'}
@@ -264,8 +283,8 @@ export const AuthModal: React.FC = () => {
         <div className="p-6 space-y-5">
           {mode === 'forgot_password' ? (
             <div className="space-y-4">
-              <div className="p-3.5 bg-blue-50/80 rounded-xl border border-blue-200 text-xs text-blue-900 leading-relaxed">
-                Saisissez l'adresse e-mail de votre compte MINISTORE Togo. Vous recevrez un lien officiel Firebase pour réinitialiser votre mot de passe.
+              <div className="p-3.5 bg-emerald-50/80 rounded-xl border border-emerald-200 text-xs text-emerald-950 leading-relaxed">
+                Saisissez l'adresse e-mail de votre compte MINISTORE Togo. Vous recevrez un lien sécurisé pour réinitialiser votre mot de passe.
               </div>
 
               {errorMessage && (
@@ -309,7 +328,7 @@ export const AuthModal: React.FC = () => {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="votre.email@gmail.com"
-                        className="w-full text-xs pl-9 pr-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 outline-none"
+                        className="w-full text-xs pl-9 pr-3 py-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#0F5132]/25 focus:border-[#0F5132] outline-none"
                         required
                       />
                     </div>
@@ -318,7 +337,7 @@ export const AuthModal: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isLoadingEmail}
-                    className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full py-2.5 px-4 bg-[#0F5132] hover:bg-[#0A3822] text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {isLoadingEmail ? (
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -386,16 +405,16 @@ export const AuthModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setRole('merchant')}
-                  className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
+                  className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all cursor-pointer ${
                     role === 'merchant'
-                      ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20 text-blue-900 font-bold'
-                      : 'border-slate-200 hover:border-slate-300 text-slate-600 bg-white'
+                      ? 'border-[#0F5132] bg-emerald-50/70 ring-2 ring-[#0F5132]/20 text-[#0F5132] font-bold'
+                      : 'border-stone-200 hover:border-stone-300 text-stone-600 bg-white'
                   }`}
                 >
-                  <Store className={`w-4 h-4 shrink-0 mt-0.5 ${role === 'merchant' ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <Store className={`w-4 h-4 shrink-0 mt-0.5 ${role === 'merchant' ? 'text-[#0F5132]' : 'text-stone-400'}`} />
                   <div>
                     <p className="font-semibold leading-tight">Commerçant</p>
-                    <p className="text-[10px] text-slate-500 font-normal mt-0.5">Vendre au Togo</p>
+                    <p className="text-[10px] text-stone-500 font-normal mt-0.5">Vendre au Togo</p>
                   </div>
                 </button>
 
@@ -450,25 +469,27 @@ export const AuthModal: React.FC = () => {
               <span>{isLoadingGoogle ? 'Connexion en cours...' : 'Continuer avec Google'}</span>
             </button>
 
-            {/* 2. Facebook Button */}
-            <button
-              type="button"
-              onClick={handleFacebookSignIn}
-              disabled={isLoadingGoogle || isLoadingFacebook}
-              className="w-full py-3.5 px-4 bg-[#1877F2] hover:bg-[#166fe5] active:bg-[#1465d2] text-white font-bold text-sm rounded-xl shadow-xs hover:shadow-sm transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
-            >
-              {isLoadingFacebook ? (
-                <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-              ) : (
-                <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24">
-                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-                </svg>
-              )}
-              <span>{isLoadingFacebook ? 'Connexion en cours...' : 'Continuer avec Facebook'}</span>
-            </button>
+            {/* 2. Facebook Button (masqué par défaut en v1 jusqu'à validation Meta Live) */}
+            {FACEBOOK_LOGIN_ENABLED && (
+              <button
+                type="button"
+                onClick={handleFacebookSignIn}
+                disabled={isLoadingGoogle || isLoadingFacebook}
+                className="w-full py-3.5 px-4 bg-[#1877F2] hover:bg-[#166fe5] active:bg-[#1465d2] text-white font-bold text-sm rounded-xl shadow-xs hover:shadow-sm transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+              >
+                {isLoadingFacebook ? (
+                  <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                  </svg>
+                )}
+                <span>{isLoadingFacebook ? 'Connexion en cours...' : 'Continuer avec Facebook'}</span>
+              </button>
+            )}
 
-            <p className="text-[11px] text-slate-500 text-center">
-              Authentification sécurisée avec Firebase. Vos rôles et boutiques sont conservés.
+            <p className="text-[11px] text-stone-500 text-center">
+              Connexion rapide et sécurisée. Vos boutiques et commandes sont conservées.
             </p>
           </div>
 
@@ -495,7 +516,7 @@ export const AuthModal: React.FC = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ex: Délali Boutique ou Ablavi"
-                    className="w-full text-xs pl-9 pr-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
+                    className="w-full text-xs pl-9 pr-3 py-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#0F5132]/25 focus:border-[#0F5132] outline-none"
                     required
                   />
                 </div>
@@ -513,7 +534,8 @@ export const AuthModal: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="votre.email@gmail.com"
-                  className="w-full text-xs pl-9 pr-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
+                  autoComplete="email"
+                  className="w-full text-xs pl-9 pr-3 py-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#0F5132]/25 focus:border-[#0F5132] outline-none"
                   required
                 />
               </div>
@@ -526,14 +548,23 @@ export const AuthModal: React.FC = () => {
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 caractères"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   minLength={6}
-                  className="w-full text-xs pl-9 pr-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
+                  className="w-full text-xs pl-9 pr-9 py-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#0F5132]/25 focus:border-[#0F5132] outline-none"
                   required
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  className="absolute right-2 top-2 p-1 text-stone-400 hover:text-stone-700 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
@@ -546,7 +577,7 @@ export const AuthModal: React.FC = () => {
                     setErrorMessage(null);
                     setResetSent(false);
                   }}
-                  className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
+                  className="text-[11px] text-[#0F5132] hover:text-[#0A3822] font-semibold cursor-pointer"
                 >
                   Mot de passe oublié ?
                 </button>
@@ -556,7 +587,7 @@ export const AuthModal: React.FC = () => {
             <button
               type="submit"
               disabled={isLoadingEmail}
-              className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 px-4 bg-[#0F5132] hover:bg-[#0A3822] text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isLoadingEmail ? (
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -572,9 +603,9 @@ export const AuthModal: React.FC = () => {
           )}
 
           {/* Security guarantee */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Sécurité Firebase Cloud · Données protégées au Togo</span>
+          <div className="pt-2 border-t border-stone-100 flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#0F5132]" />
+            <span>Connexion chiffrée · Données protégées au Togo</span>
           </div>
         </div>
       </div>

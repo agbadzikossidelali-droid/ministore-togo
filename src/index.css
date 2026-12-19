@@ -4,10 +4,18 @@
   :root {
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-display: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --color-togo-green: #0F5132;
+    --color-togo-green-dark: #0A3822;
+    --color-togo-gold: #EAB308;
+    --color-togo-red: #DC2626;
+    --color-cream: #FCFBF7;
+    --color-sand: #F7F2E8;
   }
 
   body {
     font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: #1c1917;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -16,6 +24,32 @@
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
+}
+
+/* Signature woven Togo commerce hairline accent */
+.togo-woven-accent {
+  background: linear-gradient(
+    90deg,
+    #0F5132 0%,
+    #0F5132 45%,
+    #EAB308 45%,
+    #EAB308 78%,
+    #DC2626 78%,
+    #DC2626 100%
+  );
+}
+
+.togo-hero-dots {
+  background-image: radial-gradient(#EAB308 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom scrollbars for compact mobile experience */
@@ -29,10 +63,111 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d6d3d1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a8a29e;
 }
+
+/* Warm-toned compositor-only skeleton shimmer matching MINISTORE Togo palette */
+@keyframes ministore-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #ece7dc;
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(252, 251, 247, 0.72) 50%,
+    transparent 100%
+  );
+  animation: ministore-shimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.skeleton-shimmer-dark {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.skeleton-shimmer-dark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 100%
+  );
+  animation: ministore-shimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+/* Subtle top route loading bar (compositor-only) */
+@keyframes ministore-route-bar {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(15%) scaleX(0.65);
+  }
+  100% {
+    transform: translateX(130%) scaleX(0.35);
+  }
+}
+
+.route-progress-indeterminate {
+  transform-origin: left center;
+  animation: ministore-route-bar 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform;
+}
+
+/* Smooth compositor-only entrance for internal dashboard tabs & sections */
+@keyframes ministore-tab-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.view-tab-enter {
+  animation: ministore-tab-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after,
+  .skeleton-shimmer-dark::after,
+  .route-progress-indeterminate,
+  .view-tab-enter {
+    animation: none;
+  }
+  .skeleton-shimmer::after,
+  .skeleton-shimmer-dark::after {
+    display: none;
+  }
+}
+

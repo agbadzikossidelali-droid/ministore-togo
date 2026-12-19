@@ -9,32 +9,46 @@
         "email": { "type": "string", "maxLength": 150 },
         "displayName": { "type": "string", "maxLength": 100 },
         "phoneNumber": { "type": "string", "maxLength": 30 },
-        "photoURL": { "type": "string", "maxLength": 500 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
         "role": { "type": "string", "enum": ["merchant", "customer", "admin"] },
         "ownedStoreIds": { "type": "array" },
         "createdAt": { "type": "string" },
         "updatedAt": { "type": "string" }
       },
-      "required": ["uid", "email", "role"]
+      "required": ["uid", "role"]
+    },
+    "admins": {
+      "title": "AdminRecord",
+      "description": "Registre des identifiants Super-Admin autorisés",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 150 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["uid"]
     },
     "stores": {
       "title": "Store",
-      "description": "Boutique en ligne MINISTORE rattachée à un commerçant",
+      "description": "Boutique en ligne MINISTORE rattachée à un commerçant (données publiques)",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 150 },
         "name": { "type": "string", "maxLength": 100 },
         "slug": { "type": "string", "maxLength": 60, "pattern": "^[a-z0-9-]+$" },
         "description": { "type": "string", "maxLength": 1000 },
         "sector": { "type": "string" },
-        "logoUrl": { "type": "string", "maxLength": 500 },
-        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "bannerUrl": { "type": "string", "maxLength": 1000 },
         "whatsappNumber": { "type": "string", "maxLength": 30 },
         "callNumber": { "type": "string", "maxLength": 30 },
         "city": { "type": "string", "maxLength": 60 },
         "neighborhood": { "type": "string", "maxLength": 100 },
         "addressDetails": { "type": "string", "maxLength": 250 },
+        "floozNumber": { "type": "string", "maxLength": 30 },
+        "mixxNumber": { "type": "string", "maxLength": 30 },
         "deliverySettings": { "type": "object" },
         "subscription": { "type": "object" },
         "metrics": { "type": "object" },
@@ -43,6 +57,19 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["id", "ownerId", "name", "slug", "whatsappNumber", "city"]
+    },
+    "storePrivateMetrics": {
+      "title": "StorePrivateMetrics",
+      "description": "Métriques financières privées et email du propriétaire isolés de la vitrine publique",
+      "type": "object",
+      "properties": {
+        "storeId": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 150 },
+        "totalOrders": { "type": "number" },
+        "totalRevenueXOF": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["storeId", "totalOrders", "totalRevenueXOF"]
     },
     "products": {
       "title": "Product",
@@ -96,6 +123,27 @@
       },
       "required": ["id", "orderCode", "storeId", "customerInfo", "items", "totalXOF", "status"]
     },
+    "orderTracking": {
+      "title": "OrderTrackingInfo",
+      "description": "Statut public sans données personnelles (zéro PII) consultable uniquement via le code commande exact",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "maxLength": 20 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "storeName": { "type": "string", "maxLength": 100 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "preparing", "ready", "delivered", "picked_up", "cancelled", "rejected"]
+        },
+        "deliveryMode": { "type": "string", "enum": ["pickup", "delivery"] },
+        "totalXOF": { "type": "number" },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["orderCode", "orderId", "storeId", "storeName", "status", "deliveryMode", "totalXOF"]
+    },
     "reviews": {
       "title": "Review",
       "description": "Avis vérifié client après livraison ou retrait",
@@ -104,6 +152,7 @@
         "id": { "type": "string", "maxLength": 128 },
         "storeId": { "type": "string", "maxLength": 128 },
         "orderId": { "type": "string", "maxLength": 128 },
+        "orderCode": { "type": "string", "maxLength": 20 },
         "customerName": { "type": "string", "maxLength": 100 },
         "rating": { "type": "number" },
         "comment": { "type": "string", "maxLength": 1000 },
@@ -119,14 +168,16 @@
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "storeId": { "type": "string", "maxLength": 128 },
+        "storeName": { "type": "string", "maxLength": 100 },
         "merchantId": { "type": "string", "maxLength": 128 },
+        "merchantEmail": { "type": "string", "maxLength": 150 },
         "plan": { "type": "string", "enum": ["starter", "business"] },
         "period": { "type": "string", "enum": ["monthly", "yearly"] },
         "amountXOF": { "type": "number" },
         "provider": { "type": "string", "enum": ["moov_flooz", "yas_mixx"] },
         "senderPhoneNumber": { "type": "string", "maxLength": 30 },
         "transactionReference": { "type": "string", "maxLength": 80 },
-        "screenshotProofUrl": { "type": "string", "maxLength": 500 },
+        "screenshotProofUrl": { "type": "string", "maxLength": 1000 },
         "status": { "type": "string", "enum": ["submitted", "approved", "rejected"] },
         "rejectionReason": { "type": "string", "maxLength": 300 },
         "reviewedByAdminId": { "type": "string", "maxLength": 128 },
@@ -134,6 +185,34 @@
         "createdAt": { "type": "string" }
       },
       "required": ["id", "storeId", "merchantId", "plan", "amountXOF", "provider", "transactionReference", "status"]
+    },
+    "paymentReferences": {
+      "title": "PaymentReferenceLock",
+      "description": "Verrou persistant anti-rejeu des références Mobile Money (écriture Admin SDK uniquement)",
+      "type": "object",
+      "properties": {
+        "refKey": { "type": "string", "maxLength": 128 },
+        "normalizedReference": { "type": "string", "maxLength": 80 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "merchantId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["submitted", "approved", "rejected"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["refKey", "normalizedReference", "paymentId", "storeId", "merchantId", "status"]
+    },
+    "storeSlugs": {
+      "title": "StoreSlugReservation",
+      "description": "Registre global d'unicité des slugs publics de boutiques (zéro PII)",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^[a-z0-9-]+$" },
+        "storeId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["slug", "storeId", "ownerId"]
     }
   },
   "firestore": {
@@ -141,9 +220,17 @@
       "schema": "users",
       "description": "Profils des utilisateurs et marchands"
     },
+    "/admins/{adminId}": {
+      "schema": "admins",
+      "description": "Liste des administrateurs habilités MINISTORE Togo"
+    },
     "/stores/{storeId}": {
       "schema": "stores",
-      "description": "Données des boutiques avec configuration Togo et statut d'abonnement"
+      "description": "Données publiques des boutiques avec configuration Togo et statut d'abonnement"
+    },
+    "/stores/{storeId}/private/{docId}": {
+      "schema": "storePrivateMetrics",
+      "description": "Métriques financières privées (revenus, commandes, email) accessibles uniquement au propriétaire et au Super-Admin"
     },
     "/stores/{storeId}/products/{productId}": {
       "schema": "products",
@@ -153,6 +240,10 @@
       "schema": "orders",
       "description": "Commandes clients internes et issues de WhatsApp"
     },
+    "/orderTracking/{orderCode}": {
+      "schema": "orderTracking",
+      "description": "Suivi public d'état de commande sans aucune donnée personnelle (PII)"
+    },
     "/stores/{storeId}/reviews/{reviewId}": {
       "schema": "reviews",
       "description": "Avis vérifiés des acheteurs"
@@ -160,6 +251,14 @@
     "/subscriptionPayments/{paymentId}": {
       "schema": "subscriptionPayments",
       "description": "Preuves de transfert Moov Money / Yas soumises à la validation Super-Admin"
+    },
+    "/paymentReferences/{refKey}": {
+      "schema": "paymentReferences",
+      "description": "Verrou persistant anti-rejeu des références Mobile Money (Admin SDK uniquement)"
+    },
+    "/storeSlugs/{slug}": {
+      "schema": "storeSlugs",
+      "description": "Registre global d'unicité des identifiants URL de boutiques (/boutique/:slug)"
     }
   }
 }

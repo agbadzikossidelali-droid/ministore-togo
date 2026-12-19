@@ -1,0 +1,48 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'agbadzikossidelali@gmail.com' && request.auth.token.email_verified == true) ||
+        request.auth.uid == '0JjlGBQW4uMYViTzAdoPX4RI1Yi2'
+      );
+    }
+
+    // Taille maximale 5 Mo et types MIME image strictement autorisés
+    function isValidImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)');
+    }
+
+    // Images publiques de boutiques et produits isolées par UID du commerçant
+    match /users/{userId}/stores/{storeId}/products/{fileName} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && request.auth.uid == userId && isValidImage();
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Compatibilité lecture seule pour les anciennes images produits déjà téléversées
+    match /stores/{storeId}/products/{fileName} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Reçus de paiement Flooz / Mixx strictement privés (propriétaire ou Super-Admin uniquement)
+    match /subscription_proofs/{userId}/{storeId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isSignedIn() && request.auth.uid == userId && isValidImage();
+      allow delete: if isAdmin();
+    }
+
+    // Refus par défaut de tout autre chemin (y compris l'ancien chemin non isolé /subscription_proofs/{fileId})
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

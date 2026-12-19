@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { Order, Product, ProductVariant } from '../types';
 import { formatXOF } from './togoData';
 
@@ -97,11 +99,33 @@ export function generateOrderWhatsAppMessage(order: Order, storeName: string, tr
 }
 
 /**
- * Ouvre WhatsApp avec un numéro et un message encodé.
+ * Ouvre WhatsApp avec un numéro et un message encodé (compatible Web & Android Capacitor).
  */
 export function openWhatsAppChat(phone: string, message: string): void {
   const cleanPhone = cleanWhatsAppNumber(phone);
   const encodedMsg = encodeURIComponent(message);
   const url = `https://wa.me/${cleanPhone}?text=${encodedMsg}`;
-  window.open(url, '_blank', 'noopener,noreferrer');
+
+  const fallbackOpenAnchor = () => {
+    try {
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch {
+      window.location.href = url;
+    }
+  };
+
+  if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+    Browser.open({ url }).catch(() => {
+      fallbackOpenAnchor();
+    });
+    return;
+  }
+
+  fallbackOpenAnchor();
 }

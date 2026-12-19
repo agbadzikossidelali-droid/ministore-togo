@@ -9,6 +9,14 @@ coverage/
 *.backup
 .env*
 !.env.example
+!.env.development.example
+*service-account*.json
+*serviceAccount*.json
+*.key.json
+*.pem
+*.p12
+receipts/
+firestore-backup*/
 
 # Android / Gradle build files
 .gradle/

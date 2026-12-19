@@ -1,59 +1,83 @@
 import React from 'react';
-import { Heart, MapPin, Phone, ShieldCheck } from 'lucide-react';
-import { MOBILE_MONEY_CONFIG, MINISTORE_LOGO_URL } from '../lib/togoData';
+import { Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { MINISTORE_LOGO_URL, MOBILE_MONEY_CONFIG } from '../lib/togoData';
 
 export const Footer: React.FC = () => {
   const { navigateTo } = useStore();
   return (
-    <footer className="bg-slate-900 text-slate-400 text-xs border-t border-slate-800 mt-20">
+    <footer className="bg-[#0B291B] text-stone-300 text-xs mt-16">
+      <div className="h-1 w-full togo-woven-accent" aria-hidden="true" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-          {/* Brand & Mission */}
-          <div className="md:col-span-2">
-            <div className="flex items-center gap-2.5 mb-3">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
+          {/* Brand & Real Contact */}
+          <div className="md:col-span-2 space-y-3">
+            <div className="flex items-center gap-2.5">
               <img
                 src={MINISTORE_LOGO_URL}
                 alt="Logo MINISTORE Togo"
-                className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 shadow-xs shrink-0"
+                className="w-9 h-9 object-contain rounded-xl bg-[#FDF4DE] p-0.5 shadow-xs shrink-0"
               />
-              <span className="text-white font-bold text-base tracking-tight">MINISTORE Togo</span>
+              <div>
+                <span className="text-white font-bold text-base tracking-tight block leading-tight">
+                  MINISTORE Togo
+                </span>
+                <span className="text-[11px] text-[#EAB308] font-medium">
+                  Le commerce togolais en ligne, simple et direct
+                </span>
+              </div>
             </div>
-            <p className="text-slate-400 text-xs leading-relaxed max-w-md mb-4">
-              La plateforme SaaS e-commerce 100% pensée pour les commerçants togolais à Lomé, Kara, Sokodé, Kpalimé et tout le Togo.
-              Créez votre vitrine en quelques minutes, gérez vos stocks et recevez vos commandes directement sur WhatsApp et sur la plateforme.
+            <p className="text-stone-300/90 text-xs leading-relaxed max-w-md">
+              Plateforme multi-boutiques conçue pour les commerçants de Lomé, Kara, Sokodé, Kpalimé et de tout le Togo.
+              Créez votre catalogue, réservez vos stocks dès confirmation et recevez vos commandes sur WhatsApp ou sur le web.
             </p>
-            <div className="flex items-center gap-2 text-slate-500">
-              <MapPin className="w-3.5 h-3.5 text-blue-400" />
-              <span>Conçu pour le marché togolais · Lomé, Togo</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-stone-300 pt-1">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#EAB308]" />
+                <span>Lomé, Togo</span>
+              </span>
+              <a
+                href="mailto:agbadzikossidelali@gmail.com"
+                className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#EAB308]" />
+                <span>agbadzikossidelali@gmail.com</span>
+              </a>
+              <a
+                href="tel:+22897965138"
+                className="inline-flex items-center gap-1.5 hover:text-white transition-colors font-mono"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#EAB308]" />
+                <span>+228 97 96 51 38</span>
+              </a>
             </div>
           </div>
 
           {/* Mobile Money Togo Info */}
           <div>
             <h4 className="text-white font-semibold text-xs uppercase tracking-wider mb-3">
-              Abonnements & Paiements
+              Abonnements Flooz & Mixx
             </h4>
             <div className="space-y-2.5">
-              <div className="p-2.5 rounded bg-slate-800/80 border border-slate-700/60">
-                <div className="flex items-center justify-between text-white font-medium mb-1">
+              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between text-white font-medium mb-0.5">
                   <span>Moov Money (Flooz)</span>
-                  <span className="font-mono text-[11px] text-blue-400">{MOBILE_MONEY_CONFIG.moov.ussdCode}</span>
+                  <span className="font-mono text-[11px] text-[#EAB308]">{MOBILE_MONEY_CONFIG.moov.ussdCode}</span>
                 </div>
-                <p className="text-[11px] text-slate-400">Validation manuelle des reçus SMS</p>
+                <p className="text-[11px] font-mono text-stone-300">{MOBILE_MONEY_CONFIG.moov.officialMerchantNumber}</p>
               </div>
 
-              <div className="p-2.5 rounded bg-slate-800/80 border border-slate-700/60">
-                <div className="flex items-center justify-between text-white font-medium mb-1">
-                  <span>Yas (Mixx by Togocom)</span>
-                  <span className="font-mono text-[11px] text-amber-400">{MOBILE_MONEY_CONFIG.yas.ussdCode}</span>
+              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between text-white font-medium mb-0.5">
+                  <span>Yas (Mixx by Yas)</span>
+                  <span className="font-mono text-[11px] text-[#EAB308]">{MOBILE_MONEY_CONFIG.yas.ussdCode}</span>
                 </div>
-                <p className="text-[11px] text-slate-400">Transferts sécurisés instantanés</p>
+                <p className="text-[11px] font-mono text-stone-300">{MOBILE_MONEY_CONFIG.yas.officialMerchantNumber}</p>
               </div>
             </div>
           </div>
 
-          {/* Engagements & Sécurité */}
+          {/* Engagements & Navigation */}
           <div>
             <h4 className="text-white font-semibold text-xs uppercase tracking-wider mb-3">
               Garanties MINISTORE
@@ -65,7 +89,7 @@ export const Footer: React.FC = () => {
               </li>
               <li className="flex items-center gap-2">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Paiements clients directs de gré à gré</span>
+                <span>Paiements clients directs au vendeur</span>
               </li>
               <li className="flex items-center gap-2">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -73,37 +97,41 @@ export const Footer: React.FC = () => {
               </li>
               <li className="flex items-center gap-2">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Boutique 100% adaptée sur Android</span>
+                <span>Web installable (PWA) & Android</span>
               </li>
             </ul>
           </div>
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px]">
+        <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-stone-400">
           <div>
-            © {new Date().getFullYear()} MINISTORE Togo. Tous droits réservés. Monnaie : Franc CFA (XOF).
+            © {new Date().getFullYear()} MINISTORE Togo. Monnaie : Franc CFA (XOF).
           </div>
-          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1.5 text-slate-400">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1.5">
+            <button
+              type="button"
+              onClick={() => navigateTo({ type: 'order_tracking', orderCode: '' })}
+              className="hover:text-white transition-colors cursor-pointer text-stone-200 font-medium"
+            >
+              Suivre une commande
+            </button>
+            <span aria-hidden="true" className="text-stone-600">·</span>
             <button
               type="button"
               onClick={() => navigateTo({ type: 'privacy_policy' })}
-              className="hover:text-white transition-colors cursor-pointer text-slate-300 font-medium"
+              className="hover:text-white transition-colors cursor-pointer text-stone-200 font-medium"
             >
               Politique de confidentialité
             </button>
-            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span aria-hidden="true" className="text-stone-600">·</span>
             <button
               type="button"
               onClick={() => navigateTo({ type: 'data_deletion' })}
-              className="hover:text-white transition-colors cursor-pointer text-slate-300 font-medium"
+              className="hover:text-white transition-colors cursor-pointer text-stone-200 font-medium"
             >
               Suppression des données
             </button>
-            <span aria-hidden="true" className="text-slate-600">·</span>
-            <span>Sécurité ABAC Firestore</span>
-            <span aria-hidden="true" className="text-slate-600">·</span>
-            <span>Support Togocom & Moov</span>
           </div>
         </div>
       </div>

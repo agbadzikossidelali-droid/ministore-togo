@@ -1,4 +1,4 @@
-name: Build MINISTORE Togo Android APK
+name: Build MINISTORE Togo Android APK & AAB
 
 on:
   push:
@@ -10,13 +10,22 @@ on:
       - main
       - master
   workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Environnement cible (production ou development)'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - production
+          - development
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build & Package Android APK
+    name: Build & Package Android APK & Release AAB
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -41,7 +50,12 @@ jobs:
         run: npm install --legacy-peer-deps
 
       - name: Build Web Application
-        run: npm run build
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.target_env }}" = "development" ]; then
+            npm run build:dev
+          else
+            APP_ENV=production VITE_APP_ENV=production npm run build
+          fi
 
       - name: Sync Capacitor Android
         run: npx cap sync android
@@ -53,16 +67,45 @@ jobs:
         working-directory: ./android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Verify generated APK
+      - name: Build Release AAB with Gradle
+        working-directory: ./android
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: Sign Release AAB (if keystore secrets are configured)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "=== Vérification de l'APK généré ==="
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/release-keystore.jks
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore /tmp/release-keystore.jks \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEY_PASSWORD" \
+            android/app/build/outputs/bundle/release/app-release.aab \
+            "$ANDROID_KEY_ALIAS"
+          rm -f /tmp/release-keystore.jks
+
+      - name: Verify generated Android binaries
+        run: |
+          echo "=== Vérification APK & AAB générés ==="
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
-          echo "APK prêt pour téléchargement !"
+          ls -lh android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MINISTORE-Togo-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Release AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MINISTORE-Togo-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 30
           if-no-files-found: error

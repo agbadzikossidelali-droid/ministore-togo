@@ -1,3 +1,14 @@
+import { getPlanAmountXOF, SUBSCRIPTION_PLANS } from '../config/pricingPlans';
+import { isValidOrderStatusTransition, validateAndComputeOrder } from './orderValidation';
+import { validatePaymentSubmissionPayload } from './paymentSecurity';
+import {
+  buildActivatedPaidSubscription,
+  buildFreeSubscription,
+  buildInitialTrialSubscription,
+  buildPilotTrialSubscription,
+  resolveEffectiveSubscription,
+  resolveSubscriptionAfterPaymentRejection
+} from './subscriptionUtils';
 import {
   Order,
   OrderStatus,
@@ -29,8 +40,8 @@ const INITIAL_STORES: Store[] = [
     slug: 'lome-glamour',
     description: 'Boutique de haute couture et prêt-à-porter en pagne wax et lin raffiné. Confection artisanale togolaise pour femmes et hommes élégants.',
     sector: 'vetements',
-    logoUrl: 'https://images.unsplash.com/photo-1544441893-675973e31985?w=400&q=80',
-    bannerUrl: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1200&q=80',
+    logoUrl: '/assets/ministore-logo.png',
+    bannerUrl: '/assets/showcase/showcase-wax-fashion.jpg',
     whatsappNumber: '+22890123456',
     callNumber: '+22890123456',
     city: 'Lomé',
@@ -75,8 +86,8 @@ const INITIAL_STORES: Store[] = [
     slug: 'kegue-tech',
     description: 'Smartphones d’origine, écouteurs sans fil, chargeurs ultra-rapides GaN et accessoires informatiques garantis à Lomé.',
     sector: 'electronique',
-    logoUrl: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=400&q=80',
-    bannerUrl: 'https://images.unsplash.com/photo-1468495244123-6c6c332eeece?w=1200&q=80',
+    logoUrl: '/assets/ministore-logo.png',
+    bannerUrl: '/assets/showcase/showcase-lome-electronics.jpg',
     whatsappNumber: '+22891234567',
     callNumber: '+22891234567',
     city: 'Lomé',
@@ -119,8 +130,8 @@ const INITIAL_STORES: Store[] = [
     slug: 'assigame-delices',
     description: 'Épicerie fine de produits du terroir togolais : Gari Sohoui blanc de qualité supérieure, miel pur des plateaux et épices naturelles.',
     sector: 'alimentation',
-    logoUrl: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=400&q=80',
-    bannerUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=1200&q=80',
+    logoUrl: '/assets/ministore-logo.png',
+    bannerUrl: '/assets/showcase/showcase-togo-terroir.jpg',
     whatsappNumber: '+22892345678',
     callNumber: '+22892345678',
     city: 'Lomé',
@@ -166,8 +177,8 @@ const INITIAL_PRODUCTS: Product[] = [
     compareAtPriceXOF: 26000,
     isPublished: true,
     images: [
-      { id: 'img_1', url: 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?w=800&q=80', isMain: true },
-      { id: 'img_2', url: 'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=800&q=80', isMain: false }
+      { id: 'img_1', url: '/assets/showcase/prod-wax-dress.jpg', isMain: true },
+      { id: 'img_2', url: '/assets/showcase/showcase-wax-fashion.jpg', isMain: false }
     ],
     hasVariants: true,
     options: [
@@ -197,7 +208,7 @@ const INITIAL_PRODUCTS: Product[] = [
     compareAtPriceXOF: 17000,
     isPublished: true,
     images: [
-      { id: 'img_chem_1', url: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=800&q=80', isMain: true }
+      { id: 'img_chem_1', url: '/assets/showcase/prod-woven-basket.jpg', isMain: true }
     ],
     hasVariants: true,
     options: [
@@ -224,7 +235,7 @@ const INITIAL_PRODUCTS: Product[] = [
     priceXOF: 18000,
     isPublished: true,
     images: [
-      { id: 'img_sac_1', url: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80', isMain: true }
+      { id: 'img_sac_1', url: '/assets/showcase/prod-leather-bag.jpg', isMain: true }
     ],
     hasVariants: false,
     stockQuantity: 7,
@@ -244,7 +255,7 @@ const INITIAL_PRODUCTS: Product[] = [
     compareAtPriceXOF: 16000,
     isPublished: true,
     images: [
-      { id: 'img_tws_1', url: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=800&q=80', isMain: true }
+      { id: 'img_tws_1', url: '/assets/showcase/prod-tech-earbuds.jpg', isMain: true }
     ],
     hasVariants: true,
     options: [
@@ -269,7 +280,7 @@ const INITIAL_PRODUCTS: Product[] = [
     priceXOF: 11000,
     isPublished: true,
     images: [
-      { id: 'img_gan_1', url: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&q=80', isMain: true }
+      { id: 'img_gan_1', url: '/assets/showcase/prod-tech-charger.jpg', isMain: true }
     ],
     hasVariants: false,
     stockQuantity: 15,
@@ -288,7 +299,7 @@ const INITIAL_PRODUCTS: Product[] = [
     priceXOF: 4500,
     isPublished: true,
     images: [
-      { id: 'img_gari_1', url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=800&q=80', isMain: true }
+      { id: 'img_gari_1', url: '/assets/showcase/prod-spices-pack.jpg', isMain: true }
     ],
     hasVariants: false,
     stockQuantity: 35,
@@ -307,7 +318,7 @@ const INITIAL_PRODUCTS: Product[] = [
     compareAtPriceXOF: 6500,
     isPublished: true,
     images: [
-      { id: 'img_miel_1', url: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=800&q=80', isMain: true }
+      { id: 'img_miel_1', url: '/assets/showcase/prod-plateau-honey.jpg', isMain: true }
     ],
     hasVariants: false,
     stockQuantity: 18,
@@ -340,7 +351,7 @@ const INITIAL_ORDERS: Order[] = [
         unitPriceXOF: 22000,
         quantity: 1,
         totalPriceXOF: 22000,
-        imageUrl: 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?w=800&q=80'
+        imageUrl: '/assets/showcase/prod-wax-dress.jpg'
       }
     ],
     deliveryMode: 'delivery',
@@ -373,7 +384,7 @@ const INITIAL_ORDERS: Order[] = [
         unitPriceXOF: 14500,
         quantity: 1,
         totalPriceXOF: 14500,
-        imageUrl: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=800&q=80'
+        imageUrl: '/assets/showcase/prod-woven-basket.jpg'
       }
     ],
     deliveryMode: 'pickup',
@@ -426,7 +437,7 @@ const INITIAL_PAYMENTS: SubscriptionPayment[] = [
     provider: 'moov_flooz',
     senderPhoneNumber: '+228 99 12 34 56',
     transactionReference: 'FLZ-20261102-9841',
-    screenshotProofUrl: 'https://images.unsplash.com/photo-1556742049-0a67e5572293?w=600&q=80',
+    screenshotProofUrl: '/assets/ministore-logo.png',
     status: 'approved',
     reviewedByAdminId: 'admin_sys',
     reviewedAt: new Date(Date.now() - 5 * 86400000).toISOString(),
@@ -444,7 +455,7 @@ const INITIAL_PAYMENTS: SubscriptionPayment[] = [
     provider: 'yas_mixx',
     senderPhoneNumber: '+228 90 99 88 77',
     transactionReference: 'MIXX-20261104-5120',
-    screenshotProofUrl: 'https://images.unsplash.com/photo-1556742049-0a67e5572293?w=600&q=80',
+    screenshotProofUrl: '/assets/ministore-logo.png',
     status: 'submitted',
     createdAt: new Date(Date.now() - 2 * 3600000).toISOString()
   }
@@ -511,9 +522,16 @@ class MiniStoreStorageEngine {
     return this.getStores().filter((s) => s.ownerId === ownerId);
   }
 
-  public saveStore(storeData: Partial<Store> & { name: string; slug: string; ownerId: string; whatsappNumber: string }): Store {
+  public saveStore(
+    storeData: Partial<Store> & { name: string; slug: string; ownerId: string; whatsappNumber: string },
+    fallbackStore?: Store
+  ): Store {
     const stores = this.getStores();
     const cleanSlug = storeData.slug.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+
+    if (cleanSlug.length < 2) {
+      throw new Error("L'identifiant URL de la boutique doit contenir au moins 2 caractères alphanumériques.");
+    }
 
     // Check slug uniqueness
     const existingWithSlug = stores.find((s) => s.slug === cleanSlug && s.id !== storeData.id);
@@ -523,11 +541,17 @@ class MiniStoreStorageEngine {
 
     let savedStore: Store;
     if (storeData.id) {
-      const index = stores.findIndex((s) => s.id === storeData.id);
+      let index = stores.findIndex((s) => s.id === storeData.id);
+      if (index === -1 && fallbackStore) {
+        stores.push({ ...fallbackStore });
+        index = stores.length - 1;
+      }
       if (index === -1) throw new Error('Boutique introuvable');
+      // Empêcher une modification client de l'abonnement ou des métriques lors d'une mise à jour de boutique
+      const { subscription: _sub, metrics: _met, ownerId: _own, ...mutableData } = storeData;
       savedStore = {
         ...stores[index],
-        ...storeData,
+        ...mutableData,
         slug: cleanSlug,
         updatedAt: new Date().toISOString()
       };
@@ -558,13 +582,7 @@ class MiniStoreStorageEngine {
             { id: 'zone_def', name: 'Livraison Lomé', feeXOF: 1000, estimatedTime: '2h à 4h' }
           ]
         },
-        subscription: {
-          plan: 'free',
-          status: 'active',
-          maxProducts: 10,
-          monthlyPriceXOF: 0,
-          yearlyPriceXOF: 0
-        },
+        subscription: buildInitialTrialSubscription(),
         metrics: {
           totalOrders: 0,
           totalRevenueXOF: 0,
@@ -582,6 +600,12 @@ class MiniStoreStorageEngine {
     localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
     this.notify();
     return savedStore;
+  }
+
+  public deleteStore(storeId: string): void {
+    const stores = this.getStores().filter((s) => s.id !== storeId);
+    localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
+    this.notify();
   }
 
   public updateStoreMetrics(storeId: string, deltaOrders: number, deltaRevenueXOF: number): void {
@@ -610,24 +634,60 @@ class MiniStoreStorageEngine {
     return this.getProducts().find((p) => p.id === id);
   }
 
-  public saveProduct(productData: Partial<Product> & { storeId: string; title: string; priceXOF: number }): Product {
+  public saveProduct(
+    productData: Partial<Product> & { storeId: string; title: string; priceXOF: number },
+    fallbackStore?: Store,
+    fallbackProduct?: Product,
+    liveStoreProducts?: Product[],
+    nowMs: number = Date.now()
+  ): Product {
     const products = this.getProducts();
-    const store = this.getStoreById(productData.storeId);
+    const stores = this.getStores();
+    let store = stores.find((s) => s.id === productData.storeId);
+    if (!store && fallbackStore) {
+      store = fallbackStore;
+      stores.push(fallbackStore);
+      localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
+    }
     if (!store) throw new Error('Boutique introuvable');
 
-    // Subscription Limit Check for new products
-    if (!productData.id) {
-      const currentStoreProducts = products.filter((p) => p.storeId === productData.storeId && p.isPublished);
-      if (currentStoreProducts.length >= store.subscription.maxProducts) {
+    const effectiveSub = resolveEffectiveSubscription(store.subscription, nowMs, store.createdAt);
+    const effectiveStoreProducts = liveStoreProducts ?? products.filter((p) => p.storeId === productData.storeId);
+    const existingProd = productData.id
+      ? effectiveStoreProducts.find((p) => p.id === productData.id) || fallbackProduct
+      : undefined;
+    const targetIsPublished =
+      productData.isPublished !== undefined
+        ? productData.isPublished
+        : (existingProd?.isPublished ?? true);
+    const isAddingNewPublished = !productData.id && targetIsPublished;
+    const isPublishingExistingDraft = Boolean(existingProd && !existingProd.isPublished && targetIsPublished);
+
+    if (isAddingNewPublished || isPublishingExistingDraft) {
+      const publishedCount = effectiveStoreProducts.filter((p) => p.isPublished).length;
+      if (publishedCount >= effectiveSub.maxProducts) {
+        const statusMsg = effectiveSub.isExpired
+          ? `Votre essai ou abonnement a expiré (forfait ramené à Gratuit : ${effectiveSub.maxProducts} produits max).`
+          : `Limite atteinte ! Votre forfait "${effectiveSub.plan.toUpperCase()}" autorise au maximum ${effectiveSub.maxProducts} produits publiés.`;
         throw new Error(
-          `Limite atteinte ! Votre forfait "${store.subscription.plan.toUpperCase()}" autorise au maximum ${store.subscription.maxProducts} produits publiés. Passez au forfait Starter (1 500 FCFA/mois pour 50 produits) ou Business pour publier plus d'articles.`
+          `${statusMsg} Passez au forfait Starter (${SUBSCRIPTION_PLANS.starter.monthlyPriceXOF} FCFA/mois pour ${SUBSCRIPTION_PLANS.starter.maxProducts} produits) ou Business (${SUBSCRIPTION_PLANS.business.monthlyPriceXOF} FCFA/mois) pour publier plus d'articles.`
         );
       }
     }
 
+    if (productData.images && productData.images.length > effectiveSub.maxImagesPerProduct) {
+      throw new Error(
+        `Votre forfait actuel (${effectiveSub.plan.toUpperCase()}) limite à ${effectiveSub.maxImagesPerProduct} photo(s) par produit.`
+      );
+    }
+
     let savedProduct: Product;
     if (productData.id) {
-      const idx = products.findIndex((p) => p.id === productData.id);
+      let idx = products.findIndex((p) => p.id === productData.id);
+      if (idx === -1 && fallbackProduct) {
+        products.push({ ...fallbackProduct });
+        idx = products.length - 1;
+      }
       if (idx === -1) throw new Error('Produit introuvable');
       savedProduct = {
         ...products[idx],
@@ -646,14 +706,14 @@ class MiniStoreStorageEngine {
         compareAtPriceXOF: productData.compareAtPriceXOF,
         isPublished: productData.isPublished !== undefined ? productData.isPublished : true,
         images: productData.images || [
-          { id: 'img_default', url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80', isMain: true }
+          { id: 'img_default', url: '/assets/showcase/prod-wax-dress.jpg', isMain: true }
         ],
         hasVariants: Boolean(productData.hasVariants && productData.variants && productData.variants.length > 0),
         options: productData.options || [],
         variants: productData.variants || [],
-        stockQuantity: productData.stockQuantity || 10,
+        stockQuantity: productData.stockQuantity ?? 10,
         reservedQuantity: 0,
-        lowStockThreshold: productData.lowStockThreshold || 2,
+        lowStockThreshold: productData.lowStockThreshold ?? 2,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
@@ -687,36 +747,79 @@ class MiniStoreStorageEngine {
     return this.getOrders().find((o) => o.orderCode.toLowerCase() === code.toLowerCase());
   }
 
-  public createOrder(orderInput: Omit<Order, 'id' | 'orderCode' | 'status' | 'stockReserved' | 'createdAt' | 'updatedAt'>): Order {
+  public createOrder(
+    orderInput: Omit<Order, 'id' | 'orderCode' | 'status' | 'stockReserved' | 'createdAt' | 'updatedAt'> & {
+      deliveryZoneId?: string;
+    },
+    fallbackProducts?: Product[],
+    fallbackStore?: Store,
+    preVerifiedOrder?: Order
+  ): Order {
     const orders = this.getOrders();
     const products = this.getProducts();
+    const stores = this.getStores();
 
-    // Verify availability before order placement
-    for (const item of orderInput.items) {
-      const product = products.find((p) => p.id === item.productId);
-      if (!product) throw new Error(`L'article ${item.title} n'existe plus.`);
-      if (item.variantId && product.variants) {
-        const variant = product.variants.find((v) => v.id === item.variantId);
-        if (!variant || variant.stockQuantity < item.quantity) {
-          throw new Error(`Stock insuffisant pour ${item.title} (${item.variantLabel || ''}). Disponible: ${variant?.stockQuantity || 0}`);
+    // Sync any missing cloud products into local pool for verification
+    if (fallbackProducts && fallbackProducts.length > 0) {
+      let added = false;
+      for (const fp of fallbackProducts) {
+        if (!products.some((p) => p.id === fp.id)) {
+          products.push(fp);
+          added = true;
         }
-      } else {
-        if (product.stockQuantity < item.quantity) {
-          throw new Error(`Stock insuffisant pour ${item.title}. Disponible: ${product.stockQuantity}`);
-        }
+      }
+      if (added) {
+        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
       }
     }
 
-    // Generate readable code MN-XXXX
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    const orderCode = `MN-${randomCode}`;
+    if (preVerifiedOrder) {
+      const existingIdx = orders.findIndex((o) => o.id === preVerifiedOrder.id);
+      if (existingIdx === -1) {
+        orders.unshift(preVerifiedOrder);
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+        this.notify();
+      }
+      return preVerifiedOrder;
+    }
+
+    const store = stores.find((s) => s.id === orderInput.storeId) || fallbackStore;
+    const productsById = new Map<string, Product>();
+    for (const p of products) {
+      productsById.set(p.id, p);
+    }
+    if (fallbackProducts) {
+      for (const fp of fallbackProducts) {
+        productsById.set(fp.id, fp);
+      }
+    }
+
+    // Recalcul autoritatif des prix, quantités, stocks et frais de livraison
+    const verified = validateAndComputeOrder({
+      store,
+      productsById,
+      input: orderInput
+    });
+
+    // Generate collision-resistant readable code MN-XXXXYY (matches ^MN-[A-Z0-9-]+$)
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    const randomSuffix = Math.random().toString(36).substring(2, 4).toUpperCase().replace(/[^A-Z0-9]/g, 'X');
+    const orderCode = `MN-${randomNum}${randomSuffix}`;
 
     const newOrder: Order = {
-      ...orderInput,
       id: `ord_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       orderCode,
+      storeId: verified.storeId,
+      customerId: orderInput.customerId,
+      customerInfo: verified.customerInfo,
+      items: verified.items,
+      deliveryMode: verified.deliveryMode,
+      deliveryFeeXOF: verified.deliveryFeeXOF,
+      subtotalXOF: verified.subtotalXOF,
+      totalXOF: verified.totalXOF,
       status: 'pending',
       stockReserved: false, // In pending mode, stock is not locked yet
+      source: verified.source,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -733,29 +836,60 @@ class MiniStoreStorageEngine {
    * - 'cancelled' / 'rejected': if previously reserved, restores stock.
    * - 'delivered' / 'picked_up': purges reservedQuantity and increments store revenue metrics.
    */
-  public updateOrderStatus(orderId: string, newStatus: OrderStatus, rejectionReason?: string): Order {
+  public updateOrderStatus(
+    orderId: string,
+    newStatus: OrderStatus,
+    rejectionReason?: string,
+    fallback?: { order?: Order; products?: Product[]; store?: Store }
+  ): Order {
     const orders = this.getOrders();
     const products = this.getProducts();
-    const orderIndex = orders.findIndex((o) => o.id === orderId);
+
+    if (fallback?.products) {
+      for (const fp of fallback.products) {
+        const pIdx = products.findIndex((p) => p.id === fp.id);
+        if (pIdx === -1) {
+          products.push({ ...fp });
+        }
+      }
+    }
+
+    let orderIndex = orders.findIndex((o) => o.id === orderId);
+    if (orderIndex === -1 && fallback?.order) {
+      orders.unshift({ ...fallback.order });
+      orderIndex = 0;
+    }
     if (orderIndex === -1) throw new Error('Commande introuvable');
 
-    const order = orders[orderIndex];
+    const order = { ...orders[orderIndex] };
     const prevStatus = order.status;
+    if (!isValidOrderStatusTransition(prevStatus, newStatus)) {
+      throw new Error(`Transition de statut invalide : ${prevStatus} -> ${newStatus}`);
+    }
     const wasReserved = order.stockReserved;
 
-    // Transition to CONFIRMED: Reserve Stock
+    // Transition to CONFIRMED: Reserve Stock (agrégé par couple productId::variantId)
     if (newStatus === 'confirmed' && !wasReserved) {
-      // Verify all items have enough stock right now
+      const neededByKey = new Map<string, { item: typeof order.items[number]; qty: number }>();
       for (const item of order.items) {
+        const key = `${item.productId}::${item.variantId || ''}`;
+        const prev = neededByKey.get(key);
+        neededByKey.set(key, {
+          item,
+          qty: (prev?.qty || 0) + item.quantity
+        });
+      }
+
+      for (const { item, qty } of neededByKey.values()) {
         const prod = products.find((p) => p.id === item.productId);
         if (!prod) continue;
         if (item.variantId && prod.variants) {
           const variant = prod.variants.find((v) => v.id === item.variantId);
-          if (!variant || variant.stockQuantity < item.quantity) {
+          if (!variant || variant.stockQuantity < qty) {
             throw new Error(`Impossible de confirmer : stock insuffisant pour ${item.title}. Disponible: ${variant?.stockQuantity || 0}`);
           }
         } else {
-          if (prod.stockQuantity < item.quantity) {
+          if (prod.stockQuantity < qty) {
             throw new Error(`Impossible de confirmer : stock insuffisant pour ${item.title}. Disponible: ${prod.stockQuantity}`);
           }
         }
@@ -813,6 +947,7 @@ class MiniStoreStorageEngine {
             prod.reservedQuantity = Math.max(0, prod.reservedQuantity - item.quantity);
           }
         }
+        order.stockReserved = false;
       }
       // Increment store metrics
       this.updateStoreMetrics(order.storeId, 1, order.totalXOF);
@@ -821,6 +956,7 @@ class MiniStoreStorageEngine {
     order.status = newStatus;
     if (rejectionReason) order.rejectionReason = rejectionReason;
     order.updatedAt = new Date().toISOString();
+    orders[orderIndex] = order;
 
     localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
     localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
@@ -839,11 +975,21 @@ class MiniStoreStorageEngine {
     }
   }
 
-  public addReview(reviewData: Omit<Review, 'id' | 'isPublished' | 'createdAt'>): Review {
+  public addReview(reviewData: Omit<Review, 'id' | 'isPublished' | 'createdAt'>, prePersistedReview?: Review): Review {
     const reviews = this.getReviews();
-    const newReview: Review = {
+    const existingDup = reviews.find(
+      (r) => r.storeId === reviewData.storeId && r.orderId === reviewData.orderId
+    );
+    if (existingDup) {
+      if (prePersistedReview) {
+        return existingDup;
+      }
+      throw new Error('Vous avez déjà publié un avis pour cette commande.');
+    }
+
+    const newReview: Review = prePersistedReview ?? {
       ...reviewData,
-      id: `rev_${Date.now()}`,
+      id: reviewData.orderId || `rev_${Date.now()}`,
       isPublished: true,
       createdAt: new Date().toISOString()
     };
@@ -875,34 +1021,45 @@ class MiniStoreStorageEngine {
     }
   }
 
-  public submitSubscriptionPayment(data: {
-    storeId: string;
-    merchantId: string;
-    merchantEmail: string;
-    plan: 'starter' | 'business';
-    period: 'monthly' | 'yearly';
-    amountXOF: number;
-    provider: 'moov_flooz' | 'yas_mixx';
-    senderPhoneNumber: string;
-    transactionReference: string;
-    screenshotProofUrl: string;
-  }): SubscriptionPayment {
+  public submitSubscriptionPayment(
+    data: {
+      storeId: string;
+      merchantId: string;
+      merchantEmail: string;
+      plan: 'starter' | 'business';
+      period: 'monthly' | 'yearly';
+      amountXOF: number;
+      provider: 'moov_flooz' | 'yas_mixx';
+      senderPhoneNumber: string;
+      transactionReference: string;
+      screenshotProofUrl: string;
+    },
+    fallbackStore?: Store
+  ): SubscriptionPayment {
     const payments = this.getPayments();
-    const store = this.getStoreById(data.storeId);
-    if (!store) throw new Error('Boutique introuvable');
+    const stores = this.getStores();
+    let sIdx = stores.findIndex((s) => s.id === data.storeId);
+    if (sIdx === -1 && fallbackStore) {
+      stores.push({ ...fallbackStore });
+      sIdx = stores.length - 1;
+    }
+    if (sIdx === -1) throw new Error('Boutique introuvable');
+    const store = { ...stores[sIdx] };
+
+    const validated = validatePaymentSubmissionPayload(data, payments);
 
     const newPayment: SubscriptionPayment = {
-      id: `pay_${Date.now()}`,
+      id: `pay_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       storeId: data.storeId,
       storeName: store.name,
       merchantId: data.merchantId,
       merchantEmail: data.merchantEmail,
-      plan: data.plan,
-      period: data.period,
-      amountXOF: data.amountXOF,
-      provider: data.provider,
-      senderPhoneNumber: data.senderPhoneNumber,
-      transactionReference: data.transactionReference.trim().toUpperCase(),
+      plan: validated.plan,
+      period: validated.period,
+      amountXOF: validated.amountXOF,
+      provider: validated.provider,
+      senderPhoneNumber: validated.senderPhoneNumber,
+      transactionReference: validated.normalizedReference,
       screenshotProofUrl: data.screenshotProofUrl,
       status: 'submitted',
       createdAt: new Date().toISOString()
@@ -911,41 +1068,65 @@ class MiniStoreStorageEngine {
     payments.unshift(newPayment);
     localStorage.setItem(STORAGE_KEYS.PAYMENTS, JSON.stringify(payments));
 
-    // Put store in pending verification
-    store.subscription.status = 'pending_verification';
-    const stores = this.getStores();
-    const sIdx = stores.findIndex((s) => s.id === data.storeId);
-    if (sIdx !== -1) stores[sIdx] = store;
+    // Put store in pending verification without upgrading plan limits yet
+    store.subscription = {
+      ...store.subscription,
+      status: 'pending_verification'
+    };
+    stores[sIdx] = store;
     localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
 
     this.notify();
     return newPayment;
   }
 
-  public approvePayment(paymentId: string, adminId: string): void {
+  public approvePayment(
+    paymentId: string,
+    adminId: string,
+    fallbackPayment?: SubscriptionPayment,
+    fallbackStore?: Store,
+    nowMs: number = Date.now()
+  ): void {
     const payments = this.getPayments();
-    const pIdx = payments.findIndex((p) => p.id === paymentId);
+    let pIdx = payments.findIndex((p) => p.id === paymentId);
+    if (pIdx === -1 && fallbackPayment) {
+      payments.unshift({ ...fallbackPayment });
+      pIdx = 0;
+    }
     if (pIdx === -1) throw new Error('Paiement introuvable');
 
-    const payment = payments[pIdx];
+    const payment = { ...payments[pIdx] };
+    if (payment.status !== 'submitted') {
+      throw new Error(`Ce paiement a déjà été traité (statut : ${payment.status}).`);
+    }
+    const expectedAmount = getPlanAmountXOF(payment.plan, payment.period);
+    if (Number(payment.amountXOF) !== expectedAmount) {
+      throw new Error(`Montant incohérent pour le forfait ${payment.plan} (${payment.amountXOF} != ${expectedAmount}).`);
+    }
+
+    const nowIso = new Date(nowMs).toISOString();
     payment.status = 'approved';
     payment.reviewedByAdminId = adminId;
-    payment.reviewedAt = new Date().toISOString();
+    payment.reviewedAt = nowIso;
+    payments[pIdx] = payment;
 
     // Activate store plan
     const stores = this.getStores();
-    const store = stores.find((s) => s.id === payment.storeId);
-    if (store) {
-      const durationDays = payment.period === 'yearly' ? 365 : 30;
-      store.subscription = {
-        plan: payment.plan,
-        status: 'active',
-        currentPeriodEnd: new Date(Date.now() + durationDays * 86400000).toISOString(),
-        maxProducts: payment.plan === 'business' ? 1000 : 50,
-        monthlyPriceXOF: payment.plan === 'business' ? 3000 : 1500,
-        yearlyPriceXOF: payment.plan === 'business' ? 30000 : 15000
-      };
-      store.updatedAt = new Date().toISOString();
+    let sIdx = stores.findIndex((s) => s.id === payment.storeId);
+    if (sIdx === -1 && fallbackStore) {
+      stores.push({ ...fallbackStore });
+      sIdx = stores.length - 1;
+    }
+    if (sIdx !== -1) {
+      const store = { ...stores[sIdx] };
+      store.subscription = buildActivatedPaidSubscription(
+        payment.plan,
+        payment.period,
+        store.subscription,
+        nowMs
+      );
+      store.updatedAt = nowIso;
+      stores[sIdx] = store;
       localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
     }
 
@@ -953,23 +1134,45 @@ class MiniStoreStorageEngine {
     this.notify();
   }
 
-  public rejectPayment(paymentId: string, adminId: string, reason: string): void {
+  public rejectPayment(
+    paymentId: string,
+    adminId: string,
+    reason: string,
+    fallbackPayment?: SubscriptionPayment,
+    fallbackStore?: Store,
+    nowMs: number = Date.now()
+  ): void {
     const payments = this.getPayments();
-    const pIdx = payments.findIndex((p) => p.id === paymentId);
+    let pIdx = payments.findIndex((p) => p.id === paymentId);
+    if (pIdx === -1 && fallbackPayment) {
+      payments.unshift({ ...fallbackPayment });
+      pIdx = 0;
+    }
     if (pIdx === -1) throw new Error('Paiement introuvable');
 
-    const payment = payments[pIdx];
+    const payment = { ...payments[pIdx] };
+    if (payment.status !== 'submitted') {
+      throw new Error(`Ce paiement a déjà été traité (statut : ${payment.status}).`);
+    }
+    const nowIso = new Date(nowMs).toISOString();
     payment.status = 'rejected';
     payment.rejectionReason = reason;
     payment.reviewedByAdminId = adminId;
-    payment.reviewedAt = new Date().toISOString();
+    payment.reviewedAt = nowIso;
+    payments[pIdx] = payment;
 
-    // Revert store subscription to free if expired or active
+    // Revert store subscription safely
     const stores = this.getStores();
-    const store = stores.find((s) => s.id === payment.storeId);
-    if (store) {
-      store.subscription.status = 'active';
-      store.updatedAt = new Date().toISOString();
+    let sIdx = stores.findIndex((s) => s.id === payment.storeId);
+    if (sIdx === -1 && fallbackStore) {
+      stores.push({ ...fallbackStore });
+      sIdx = stores.length - 1;
+    }
+    if (sIdx !== -1) {
+      const store = { ...stores[sIdx] };
+      store.subscription = resolveSubscriptionAfterPaymentRejection(store.subscription, nowMs);
+      store.updatedAt = nowIso;
+      stores[sIdx] = store;
       localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
     }
 
@@ -977,34 +1180,43 @@ class MiniStoreStorageEngine {
     this.notify();
   }
 
-  public toggleStoreTrialPilot(storeId: string, enable: boolean): void {
+  public toggleStoreTrialPilot(
+    storeId: string,
+    enable: boolean,
+    fallbackStore?: Store,
+    nowMs: number = Date.now()
+  ): Store | null {
     const stores = this.getStores();
-    const store = stores.find((s) => s.id === storeId);
-    if (!store) return;
-
-    if (enable) {
-      store.subscription = {
-        plan: 'starter',
-        status: 'trial',
-        trialEndDate: new Date(Date.now() + 30 * 86400000).toISOString(),
-        currentPeriodEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
-        maxProducts: 50,
-        monthlyPriceXOF: 1500,
-        yearlyPriceXOF: 15000
-      };
-    } else {
-      store.subscription = {
-        plan: 'free',
-        status: 'active',
-        maxProducts: 10,
-        monthlyPriceXOF: 0,
-        yearlyPriceXOF: 0
-      };
+    let idx = stores.findIndex((s) => s.id === storeId);
+    if (idx === -1 && fallbackStore) {
+      stores.push({ ...fallbackStore });
+      idx = stores.length - 1;
     }
+    if (idx === -1) return null;
 
-    store.updatedAt = new Date().toISOString();
+    const store = { ...stores[idx] };
+    store.subscription = enable ? buildPilotTrialSubscription(nowMs) : buildFreeSubscription(false);
+    store.updatedAt = new Date(nowMs).toISOString();
+    stores[idx] = store;
     localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
     this.notify();
+    return store;
+  }
+
+  public toggleStoreActive(storeId: string, isActive: boolean, fallbackStore?: Store): Store | null {
+    const stores = this.getStores();
+    let idx = stores.findIndex((s) => s.id === storeId);
+    if (idx === -1 && fallbackStore) {
+      stores.push({ ...fallbackStore });
+      idx = stores.length - 1;
+    }
+    if (idx === -1) return null;
+
+    const store = { ...stores[idx], isActive, updatedAt: new Date().toISOString() };
+    stores[idx] = store;
+    localStorage.setItem(STORAGE_KEYS.STORES, JSON.stringify(stores));
+    this.notify();
+    return store;
   }
 
   // --- WISHLIST / FAVORITES ---

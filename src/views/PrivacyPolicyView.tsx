@@ -7,14 +7,14 @@ export const PrivacyPolicyView: React.FC = () => {
   const { navigateTo } = useStore();
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#FCFBF7] py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
         {/* Navigation back */}
         <div className="mb-6">
           <button
             type="button"
             onClick={() => navigateTo({ type: 'home' })}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F5132] hover:text-[#0A3822] bg-white px-3 py-2 rounded-xl border border-stone-200 shadow-xs transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Retour à l'accueil</span>
@@ -22,15 +22,15 @@ export const PrivacyPolicyView: React.FC = () => {
         </div>
 
         {/* Header Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-sm mb-8">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-6 border-b border-slate-100">
+        <div className="bg-white rounded-3xl p-6 sm:p-10 border border-stone-200 shadow-sm mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pb-6 border-b border-stone-100">
             <img
               src={MINISTORE_LOGO_URL}
               alt="Logo MINISTORE Togo"
-              className="w-16 h-16 rounded-2xl object-contain bg-slate-50 p-2 border border-slate-200 shadow-xs shrink-0"
+              className="w-16 h-16 rounded-2xl object-contain bg-[#FDF4DE] p-2 border border-stone-200 shadow-xs shrink-0"
             />
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold uppercase tracking-wider mb-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#0F5132] text-[11px] font-bold uppercase tracking-wider mb-2">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Document Officiel de Conformité</span>
               </div>
@@ -61,7 +61,7 @@ export const PrivacyPolicyView: React.FC = () => {
           {/* Section 1 */}
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-bold">1</span>
+              <span className="w-6 h-6 rounded-lg bg-[#0F5132] text-white text-xs flex items-center justify-center font-bold">1</span>
               <span>Responsable du Traitement</span>
             </h2>
             <p>
@@ -87,7 +87,7 @@ export const PrivacyPolicyView: React.FC = () => {
           {/* Section 2 */}
           <section className="space-y-3 pt-6 border-t border-slate-100">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-bold">2</span>
+              <span className="w-6 h-6 rounded-lg bg-[#0F5132] text-white text-xs flex items-center justify-center font-bold">2</span>
               <span>Données Réellement Collectées et Finalités</span>
             </h2>
             <p>
@@ -122,7 +122,7 @@ export const PrivacyPolicyView: React.FC = () => {
           {/* Section 3 */}
           <section className="space-y-3 pt-6 border-t border-slate-100">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-bold">3</span>
+              <span className="w-6 h-6 rounded-lg bg-[#0F5132] text-white text-xs flex items-center justify-center font-bold">3</span>
               <span>Authentification Tiers (Google & Facebook / Meta)</span>
             </h2>
             <p>
@@ -138,7 +138,7 @@ export const PrivacyPolicyView: React.FC = () => {
           {/* Section 4 */}
           <section className="space-y-3 pt-6 border-t border-slate-100">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-bold">4</span>
+              <span className="w-6 h-6 rounded-lg bg-[#0F5132] text-white text-xs flex items-center justify-center font-bold">4</span>
               <span>Données Financières et Paiements Mobile Money (Flooz & Mixx)</span>
             </h2>
             <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-amber-900 space-y-2">
@@ -159,12 +159,12 @@ export const PrivacyPolicyView: React.FC = () => {
           {/* Section 5 */}
           <section className="space-y-3 pt-6 border-t border-slate-100">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-bold">5</span>
+              <span className="w-6 h-6 rounded-lg bg-[#0F5132] text-white text-xs flex items-center justify-center font-bold">5</span>
               <span>Sécurité et Hébergement Cloud</span>
             </h2>
             <p>
-              Les bases de données sont hébergées sur l'infrastructure Google Firebase (Cloud Firestore & Firebase Storage)
-              avec un chiffrement des données au repos et en transit (HTTPS / TLS).
+              Les bases de données sont hébergées sur l'infrastructure Google Firebase (Cloud Firestore) et les médias sur un espace de stockage cloud sécurisé (Cloudinary, avec séparation stricte entre images publiques et justificatifs privés authentifiés),
+              avec chiffrement des données en transit (HTTPS / TLS).
             </p>
             <p>
               L'isolation inter-boutiques est assurée par des règles de sécurité de niveau entreprise : aucun commerçant
@@ -175,7 +175,7 @@ export const PrivacyPolicyView: React.FC = () => {
           {/* Section 6 */}
           <section className="space-y-3 pt-6 border-t border-slate-100">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-bold">6</span>
+              <span className="w-6 h-6 rounded-lg bg-[#0F5132] text-white text-xs flex items-center justify-center font-bold">6</span>
               <span>Vos Droits et Suppression des Données</span>
             </h2>
             <p>

@@ -1,6 +1,16 @@
-import { StoreSector, SubscriptionPlan } from '../types';
+import { SUBSCRIPTION_PLANS } from '../config/pricingPlans';
+import { MINISTORE_PAYMENT_CONFIG } from '../config/paymentConfig';
+import { StoreSector } from '../types';
 
-export const MINISTORE_LOGO_URL = '/assets/aistudio/Logo_e-commerce_MiniStore_Togo_9b08be8e.png';
+export const MINISTORE_LOGO_URL = '/assets/ministore-logo.png';
+export const DEFAULT_STORE_BANNER_URL = '/assets/showcase/showcase-wax-fashion.jpg';
+export const DEFAULT_PRODUCT_IMAGE_URL = '/assets/showcase/prod-wax-dress.jpg';
+
+export const DEMO_SHOWCASE_STORE_IDS = new Set([
+  'store_lome_glamour',
+  'store_kegue_tech',
+  'store_bio_terroir'
+]);
 
 export const TOGO_CITIES = [
   'Lomé',
@@ -56,75 +66,7 @@ export const SECTORS_LIST: { id: StoreSector; label: string; icon: string; descr
   { id: 'autres', label: 'Autres Marchandises', icon: 'Package', description: 'Articles divers et artisanat togolais' }
 ];
 
-export const PRICING_PLANS: Record<
-  SubscriptionPlan,
-  {
-    name: string;
-    tagline: string;
-    monthlyPriceXOF: number;
-    yearlyPriceXOF: number;
-    maxProducts: number;
-    features: string[];
-    recommended?: boolean;
-    badgeText?: string;
-  }
-> = {
-  free: {
-    name: 'Gratuit',
-    tagline: 'Pour tester et lancer sa première boutique au Togo',
-    monthlyPriceXOF: 0,
-    yearlyPriceXOF: 0,
-    maxProducts: 10,
-    features: [
-      'Jusqu’à 10 produits publiés',
-      'URL boutique publique personnalisée',
-      'Commandes internes & redirection WhatsApp',
-      'Gestion automatique des stocks',
-      'Retrait boutique et livraison Togo',
-      'Support standard communautaire',
-      '0% de commission sur vos ventes'
-    ]
-  },
-  starter: {
-    name: 'Starter',
-    tagline: 'Pour les commerçants actifs qui veulent développer leurs ventes',
-    monthlyPriceXOF: 1500,
-    yearlyPriceXOF: 15000, // 2 mois offerts
-    maxProducts: 50,
-    recommended: true,
-    badgeText: 'Populaire au Togo',
-    features: [
-      'Jusqu’à 50 produits publiés',
-      'Variantes illimitées (tailles, couleurs, pointures)',
-      'Jusqu’à 5 photos par produit',
-      'QR Code haute définition prêt pour impression',
-      'Statistiques des vues et des commandes',
-      'Badge Commerçant Vérifié sur votre vitrine',
-      'Support WhatsApp dédié en direct',
-      '0% de commission sur vos ventes'
-    ]
-  },
-  business: {
-    name: 'Business Pro',
-    tagline: 'Pour les boutiques établies, grossistes et marques togolaises',
-    monthlyPriceXOF: 3000,
-    yearlyPriceXOF: 30000, // 2 mois offerts
-    maxProducts: 1000, // Illimité pratique
-    badgeText: 'Puissance maximale',
-    features: [
-      'Produits illimités (jusqu’à 1 000 articles)',
-      'Export des commandes en Excel / CSV',
-      'Jusqu’à 8 photos HD par article',
-      'Mise en avant prioritaire sur MINISTORE',
-      'Badge Officiel "Boutique Certifiée Pro"',
-      'Gestion multi-zones de livraison Togo avancée',
-      'Accès prioritaire aux nouveautés',
-      'Assistance VIP WhatsApp 7j/7'
-    ]
-  }
-};
-
-import { MINISTORE_PAYMENT_CONFIG } from '../config/paymentConfig';
+export const PRICING_PLANS = SUBSCRIPTION_PLANS;
 
 export const MOBILE_MONEY_CONFIG = {
   moov: {
@@ -168,9 +110,8 @@ export function validateTogolesePhone(phone: string): { isValid: boolean; cleane
 }
 
 export function formatXOF(amount: number): string {
-  return new Intl.NumberFormat('fr-TG', {
-    style: 'currency',
-    currency: 'XOF',
+  const safeAmount = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return `${new Intl.NumberFormat('fr-FR', {
     maximumFractionDigits: 0
-  }).format(amount).replace('XOF', 'FCFA');
+  }).format(safeAmount)} FCFA`;
 }

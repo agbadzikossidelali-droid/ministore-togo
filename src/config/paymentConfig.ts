@@ -1,9 +1,52 @@
 /**
  * Configuration centralisée des paiements d'abonnements MINISTORE Togo.
  *
- * Modifiez ces coordonnées à tout moment pour changer les numéros de réception
- * Moov Money (Flooz) et Yas (Mixx) sans toucher à la logique métier.
+ * Phase pilote : les paiements d'abonnements sont DÉSACTIVÉS par défaut.
+ * Pour réactiver ultérieurement, définir explicitement côté client
+ * `VITE_ENABLE_SUBSCRIPTION_PAYMENTS=true` ET côté serveur `ENABLE_SUBSCRIPTION_PAYMENTS=true`.
  */
+
+function readViteSubscriptionPaymentsFlag(): boolean {
+  try {
+    const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+    return env?.VITE_ENABLE_SUBSCRIPTION_PAYMENTS === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export const SUBSCRIPTION_PAYMENTS_ENABLED = readViteSubscriptionPaymentsFlag();
+export const PILOT_PAYMENTS_DISABLED = !SUBSCRIPTION_PAYMENTS_ENABLED;
+
+export function readRuntimeSubscriptionPaymentsFlag(): boolean | null {
+  try {
+    const g = globalThis as { __MINISTORE_SUBSCRIPTION_PAYMENTS_ENABLED__?: unknown };
+    return typeof g.__MINISTORE_SUBSCRIPTION_PAYMENTS_ENABLED__ === 'boolean'
+      ? g.__MINISTORE_SUBSCRIPTION_PAYMENTS_ENABLED__
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Résout de manière fail-closed l'activation des abonnements payants.
+ * Priorité : flag serveur runtime (`ENABLE_SUBSCRIPTION_PAYMENTS`) > injection synchrone
+ * (`/api/firebase-public-config.js`) > variable build Vite (`VITE_ENABLE_SUBSCRIPTION_PAYMENTS`) > `false`.
+ */
+export function resolveSubscriptionPaymentsEnabled(serverFlag?: boolean | null): boolean {
+  if (typeof serverFlag === 'boolean') {
+    return serverFlag;
+  }
+  const runtimeFlag = readRuntimeSubscriptionPaymentsFlag();
+  if (typeof runtimeFlag === 'boolean') {
+    return runtimeFlag;
+  }
+  return SUBSCRIPTION_PAYMENTS_ENABLED;
+}
+
+export const PILOT_PAYMENTS_DISABLED_MESSAGE =
+  'Les paiements d’abonnements sont temporairement désactivés pendant la phase pilote gratuite. Aucun transfert Mobile Money n’est requis.';
 
 export interface MobileMoneyAccount {
   provider: 'moov_flooz' | 'yas_mixx';

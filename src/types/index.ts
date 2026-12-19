@@ -43,6 +43,8 @@ export interface StoreDeliverySettings {
 export interface StoreSubscription {
   plan: SubscriptionPlan;
   status: SubscriptionStatus;
+  billingCycle?: 'monthly' | 'yearly';
+  paymentStatus?: 'paid' | 'pending' | 'free';
   trialEndDate?: string;
   currentPeriodEnd?: string;
   maxProducts: number; // 10 (Free), 50 (Starter), 1000 (Business)
@@ -56,6 +58,27 @@ export interface StoreMetrics {
   viewsCount: number;
   ratingAvg: number;
   reviewCount: number;
+}
+
+export interface StorePrivateMetrics {
+  storeId: string;
+  ownerEmail?: string;
+  totalOrders: number;
+  totalRevenueXOF: number;
+  updatedAt: string;
+}
+
+export interface OrderTrackingInfo {
+  orderCode: string;
+  orderId: string;
+  storeId: string;
+  storeName: string;
+  status: OrderStatus;
+  deliveryMode: DeliveryMode;
+  totalXOF: number;
+  rejectionReason?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Store {

@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Allow: /boutique/
+Allow: /politique-confidentialite
+Allow: /suppression-donnees
+Disallow: /suivi/
+
+# Remplacez le domaine ci-dessous par votre domaine de production lors du déploiement
+Sitemap: /sitemap.xml
