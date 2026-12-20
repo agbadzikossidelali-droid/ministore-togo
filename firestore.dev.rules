@@ -174,6 +174,54 @@ service cloud.firestore {
         && (!('createdAt' in data) || isValidTimestampStr(data.createdAt));
     }
 
+    function isValidSocialLinkValue(links, key, pattern) {
+      return !(key in links) || (
+        links[key] is string
+        && links[key].size() <= 300
+        && (links[key] == '' || links[key].matches(pattern))
+      );
+    }
+
+    function isValidSocialLinks(links) {
+      return links is map
+        && links.keys().hasOnly(['facebook', 'instagram', 'tiktok'])
+        && isValidSocialLinkValue(links, 'facebook', '^https://((www|m)\\.)?(facebook|fb)\\.com/.+$')
+        && isValidSocialLinkValue(links, 'instagram', '^https://(www\\.)?instagram\\.com/.+$')
+        && isValidSocialLinkValue(links, 'tiktok', '^https://((www|m)\\.)?tiktok\\.com/.+$');
+    }
+
+    function isValidBusinessHours(hours) {
+      return hours is map
+        && hours.keys().hasAll(['enabled', 'openTime', 'closeTime', 'days'])
+        && hours.keys().hasOnly(['enabled', 'openTime', 'closeTime', 'days'])
+        && hours.enabled is bool
+        && hours.openTime is string && hours.openTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && hours.closeTime is string && hours.closeTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && hours.days is list && hours.days.size() >= 1 && hours.days.size() <= 7;
+    }
+
+    function isValidPromoCodeItem(item) {
+      return item is map
+        && item.keys().hasAll(['code', 'discountType', 'discountValue', 'isActive'])
+        && item.keys().hasOnly(['code', 'discountType', 'discountValue', 'minOrderXOF', 'isActive'])
+        && item.code is string && item.code.matches('^[A-Z0-9_-]{3,20}$')
+        && item.discountType in ['percent', 'fixed']
+        && item.discountValue is number && item.discountValue > 0
+        && (item.discountType == 'fixed' ? item.discountValue <= 5000000 : item.discountValue <= 90)
+        && (!('minOrderXOF' in item) || (item.minOrderXOF is number && item.minOrderXOF >= 0 && item.minOrderXOF <= 50000000))
+        && item.isActive is bool;
+    }
+
+    function isValidPromoCodesList(codes) {
+      return codes is list
+        && codes.size() <= 15
+        && (codes.size() < 1 || isValidPromoCodeItem(codes[0]))
+        && (codes.size() < 2 || isValidPromoCodeItem(codes[1]))
+        && (codes.size() < 3 || isValidPromoCodeItem(codes[2]))
+        && (codes.size() < 4 || isValidPromoCodeItem(codes[3]))
+        && (codes.size() < 5 || isValidPromoCodeItem(codes[4]));
+    }
+
     function isValidStore(data, storeId) {
       return data.keys().hasAll([
           'id', 'ownerId', 'name', 'slug', 'sector', 'whatsappNumber',
@@ -182,7 +230,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerId', 'ownerEmail', 'name', 'slug', 'description', 'sector',
           'logoUrl', 'bannerUrl', 'whatsappNumber', 'callNumber', 'city', 'neighborhood',
-          'addressDetails', 'floozNumber', 'mixxNumber', 'deliverySettings',
+          'addressDetails', 'floozNumber', 'mixxNumber', 'socialLinks', 'businessHours',
+          'freeDeliveryThresholdXOF', 'promoCodes', 'deliverySettings',
           'subscription', 'metrics', 'isActive', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -202,6 +251,10 @@ service cloud.firestore {
         && isOptionalString(data, 'addressDetails', 250)
         && isOptionalString(data, 'floozNumber', 30)
         && isOptionalString(data, 'mixxNumber', 30)
+        && (!('socialLinks' in data) || isValidSocialLinks(data.socialLinks))
+        && (!('businessHours' in data) || isValidBusinessHours(data.businessHours))
+        && (!('freeDeliveryThresholdXOF' in data) || (data.freeDeliveryThresholdXOF is number && data.freeDeliveryThresholdXOF >= 0 && data.freeDeliveryThresholdXOF <= 50000000))
+        && (!('promoCodes' in data) || isValidPromoCodesList(data.promoCodes))
         && data.isActive is bool
         && data.deliverySettings is map
         && data.deliverySettings.keys().hasAll(['pickupEnabled', 'homeDeliveryEnabled', 'zones'])
@@ -285,7 +338,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'orderCode', 'storeId', 'customerId', 'customerInfo', 'items',
-          'deliveryMode', 'deliveryFeeXOF', 'subtotalXOF', 'totalXOF',
+          'deliveryMode', 'deliveryFeeXOF', 'subtotalXOF', 'discountXOF', 'promoCode', 'totalXOF',
           'status', 'rejectionReason', 'stockReserved', 'source', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -309,7 +362,10 @@ service cloud.firestore {
         && (!('deliveryFeeXOF' in data) || (data.deliveryFeeXOF is number && data.deliveryFeeXOF >= 0 && data.deliveryFeeXOF <= 1000000))
         && (data.deliveryMode == 'delivery' || !('deliveryFeeXOF' in data) || data.deliveryFeeXOF == 0)
         && data.subtotalXOF is number && data.subtotalXOF > 0 && data.subtotalXOF <= 1000000000
-        && data.totalXOF is number && data.totalXOF > 0 && data.totalXOF <= 1000000000 && data.totalXOF >= data.subtotalXOF
+        && (!('discountXOF' in data) || (data.discountXOF is number && data.discountXOF >= 0 && data.discountXOF <= data.subtotalXOF))
+        && isOptionalString(data, 'promoCode', 20)
+        && data.totalXOF is number && data.totalXOF > 0 && data.totalXOF <= 1000000000
+        && data.totalXOF >= (data.subtotalXOF - ('discountXOF' in data ? data.discountXOF : 0))
         && data.status in ['pending', 'confirmed', 'preparing', 'ready', 'delivered', 'picked_up', 'cancelled', 'rejected']
         && isOptionalString(data, 'rejectionReason', 300)
         && data.stockReserved is bool

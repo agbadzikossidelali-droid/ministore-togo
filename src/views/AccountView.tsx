@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Heart,
   LogOut,
   Package,
   Phone,
@@ -9,13 +10,19 @@ import {
   Search,
   ShieldCheck,
   Store as StoreIcon,
+  Trash2,
   User as UserIcon
 } from 'lucide-react';
 import { AccountViewSkeleton } from '../components/PageSkeleton';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
-import { formatXOF, MINISTORE_LOGO_URL, validateTogolesePhone } from '../lib/togoData';
-import { OrderStatus } from '../types';
+import {
+  DEFAULT_PRODUCT_IMAGE_URL,
+  formatXOF,
+  MINISTORE_LOGO_URL,
+  validateTogolesePhone
+} from '../lib/togoData';
+import { OrderStatus, WishlistItemSnapshot } from '../types';
 
 const STATUS_BADGE: Record<OrderStatus, { label: string; classes: string }> = {
   pending: { label: 'En attente', classes: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -41,7 +48,16 @@ export const AccountView: React.FC = () => {
     updateUserProfile,
     logout
   } = useAuth();
-  const { orders, stores, navigateTo, showToast } = useStore();
+  const {
+    orders,
+    stores,
+    products,
+    wishlist,
+    wishlistItems,
+    toggleWishlist,
+    navigateTo,
+    showToast
+  } = useStore();
 
   const [displayName, setDisplayName] = useState(currentUser?.displayName || '');
   const [phoneNumber, setPhoneNumber] = useState(currentUser?.phoneNumber || '');
@@ -61,6 +77,122 @@ export const AccountView: React.FC = () => {
     if (!cleaned) return;
     navigateTo({ type: 'order_tracking', orderCode: cleaned });
   };
+
+  const resolvedFavorites: WishlistItemSnapshot[] = wishlist
+    .map((productId): WishlistItemSnapshot | null => {
+      const liveProduct = products.find((p) => p.id === productId);
+      const cached = wishlistItems.find((item) => item.productId === productId);
+      const storeId = liveProduct?.storeId || cached?.storeId || '';
+      const store = storeId ? stores.find((s) => s.id === storeId) : undefined;
+      const resolvedSlug = store?.slug || cached?.storeSlug;
+      if (liveProduct) {
+        const mainImg = liveProduct.images?.find((i) => i.isMain) || liveProduct.images?.[0];
+        return {
+          productId: liveProduct.id,
+          storeId: liveProduct.storeId,
+          ...(resolvedSlug ? { storeSlug: resolvedSlug } : {}),
+          storeName: store?.name || cached?.storeName || 'Boutique MINISTORE',
+          title: liveProduct.title,
+          category: liveProduct.category,
+          priceXOF: liveProduct.priceXOF,
+          imageUrl: mainImg?.url || cached?.imageUrl || '',
+          savedAt: cached?.savedAt || liveProduct.createdAt
+        };
+      }
+      if (cached) {
+        return {
+          ...cached,
+          ...(resolvedSlug ? { storeSlug: resolvedSlug } : {}),
+          storeName: store?.name || cached.storeName || 'Boutique MINISTORE'
+        };
+      }
+      return null;
+    })
+    .filter((item): item is WishlistItemSnapshot => item !== null);
+
+  const renderFavoritesCard = () => (
+    <div className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
+      <div className="p-5 border-b border-stone-100 flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
+            <Heart className="w-4 h-4 text-rose-600 fill-rose-600/15" />
+            <span>Mes favoris ({wishlist.length})</span>
+          </h2>
+          <p className="text-xs text-stone-500 mt-0.5">
+            Articles sauvegardés pour les retrouver facilement
+          </p>
+        </div>
+      </div>
+
+      {resolvedFavorites.length === 0 ? (
+        <div className="p-8 text-center space-y-2.5">
+          <Heart className="w-8 h-8 text-stone-300 mx-auto" />
+          <p className="text-xs font-semibold text-stone-700">Aucun favori enregistré</p>
+          <p className="text-xs text-stone-500 max-w-xs mx-auto">
+            Cliquez sur le cœur d’un article dans une boutique pour le garder ici.
+          </p>
+        </div>
+      ) : (
+        <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {resolvedFavorites.map((item) => (
+            <div
+              key={item.productId}
+              className="rounded-xl border border-stone-200/80 p-3 flex items-center gap-3 hover:border-[#0F5132]/40 transition-colors"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  item.storeSlug
+                    ? navigateTo({ type: 'store_public', slug: item.storeSlug, productId: item.productId })
+                    : navigateTo({ type: 'home' })
+                }
+                className="w-16 h-16 rounded-lg bg-[#F7F2E8] overflow-hidden shrink-0 cursor-pointer"
+              >
+                <img
+                  src={item.imageUrl || DEFAULT_PRODUCT_IMAGE_URL}
+                  alt={item.title}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    if (!e.currentTarget.src.endsWith(DEFAULT_PRODUCT_IMAGE_URL)) {
+                      e.currentTarget.src = DEFAULT_PRODUCT_IMAGE_URL;
+                    }
+                  }}
+                  className="w-full h-full object-cover"
+                />
+              </button>
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] text-stone-500 truncate">
+                  {item.storeName || 'Boutique MINISTORE'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    item.storeSlug
+                      ? navigateTo({ type: 'store_public', slug: item.storeSlug, productId: item.productId })
+                      : navigateTo({ type: 'home' })
+                  }
+                  className="text-left text-xs font-semibold text-stone-900 hover:text-[#0F5132] line-clamp-1 cursor-pointer"
+                >
+                  {item.title}
+                </button>
+                <p className="text-xs font-bold font-mono text-[#0F5132] tabular-nums mt-0.5">
+                  {formatXOF(item.priceXOF)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleWishlist(item.productId)}
+                aria-label={`Retirer ${item.title} des favoris`}
+                className="min-w-[34px] min-h-[34px] rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   if (authLoading) {
     return <AccountViewSkeleton />;
@@ -154,6 +286,9 @@ export const AccountView: React.FC = () => {
             </button>
           </form>
         </div>
+
+        {/* Favorites even without login */}
+        {renderFavoritesCard()}
       </div>
     );
   }
@@ -438,6 +573,9 @@ export const AccountView: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* Favorites Section */}
+          {renderFavoritesCard()}
         </div>
       </div>
     </div>

@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { normalizeTransactionReference } from '../lib/paymentSecurity';
 import { resolveEffectiveSubscription } from '../lib/subscriptionUtils';
+import { auditStoreQuality } from '../lib/storeQuality';
 import { formatXOF, MINISTORE_LOGO_URL } from '../lib/togoData';
 import { MINISTORE_PAYMENT_CONFIG } from '../config/paymentConfig';
 
@@ -47,7 +48,9 @@ export const AdminDashboardView: React.FC = () => {
   const [copiedYas, setCopiedYas] = useState(false);
   const [processingPaymentId, setProcessingPaymentId] = useState<string | null>(null);
   const [storeSearch, setStoreSearch] = useState('');
-  const [storeStatusFilter, setStoreStatusFilter] = useState<'all' | 'active' | 'inactive' | 'trial'>('all');
+  const [storeStatusFilter, setStoreStatusFilter] = useState<
+    'all' | 'active' | 'inactive' | 'trial' | 'needs_cleanup'
+  >('all');
 
   if (authLoading) {
     return <AdminDashboardSkeleton />;
@@ -103,6 +106,12 @@ export const AdminDashboardView: React.FC = () => {
     .filter((p) => p.status === 'approved')
     .reduce((sum, p) => sum + p.amountXOF, 0);
 
+  const qualityByStoreId = new Map(stores.map((s) => [s.id, auditStoreQuality(s)]));
+  const cleanupStoresCount = stores.filter((s) => qualityByStoreId.get(s.id)?.needsCleanup).length;
+  const cleanActiveStoresCount = stores.filter(
+    (s) => s.isActive && qualityByStoreId.get(s.id)?.isComplete
+  ).length;
+
   const filteredStores = stores.filter((s) => {
     const q = storeSearch.trim().toLowerCase();
     const matchesSearch =
@@ -115,6 +124,7 @@ export const AdminDashboardView: React.FC = () => {
     if (storeStatusFilter === 'active') return s.isActive;
     if (storeStatusFilter === 'inactive') return !s.isActive;
     if (storeStatusFilter === 'trial') return s.subscription.status === 'trial';
+    if (storeStatusFilter === 'needs_cleanup') return Boolean(qualityByStoreId.get(s.id)?.needsCleanup);
     return true;
   });
 
@@ -500,15 +510,43 @@ export const AdminDashboardView: React.FC = () => {
 
                 <select
                   value={storeStatusFilter}
-                  onChange={(e) => setStoreStatusFilter(e.target.value as any)}
+                  onChange={(e) =>
+                    setStoreStatusFilter(
+                      e.target.value as 'all' | 'active' | 'inactive' | 'trial' | 'needs_cleanup'
+                    )
+                  }
                   className="text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-medium"
                 >
                   <option value="all">Toutes ({stores.length})</option>
                   <option value="active">En ligne ({stores.filter((s) => s.isActive).length})</option>
+                  <option value="needs_cleanup">À vérifier / nettoyer ({cleanupStoresCount})</option>
                   <option value="inactive">Suspendues ({stores.filter((s) => !s.isActive).length})</option>
                   <option value="trial">En pilote 30j ({stores.filter((s) => s.subscription.status === 'trial').length})</option>
                 </select>
               </div>
+            </div>
+
+            <div className="px-4 py-3 bg-white rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                <span className="font-semibold text-slate-900">Contrôle qualité annuaire</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-emerald-700 font-medium">
+                  {cleanActiveStoresCount} boutique{cleanActiveStoresCount > 1 ? 's' : ''} vitrine complète{cleanActiveStoresCount > 1 ? 's' : ''}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className={cleanupStoresCount > 0 ? 'text-amber-700 font-medium' : 'text-slate-500'}>
+                  {cleanupStoresCount} à vérifier (test, WhatsApp ou fiche incomplète)
+                </span>
+              </div>
+              {cleanupStoresCount > 0 && storeStatusFilter !== 'needs_cleanup' && (
+                <button
+                  type="button"
+                  onClick={() => setStoreStatusFilter('needs_cleanup')}
+                  className="text-xs font-semibold text-amber-800 hover:text-amber-950 underline underline-offset-2 self-start sm:self-auto cursor-pointer whitespace-nowrap"
+                >
+                  Filtrer les fiches à vérifier
+                </button>
+              )}
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
@@ -525,6 +563,7 @@ export const AdminDashboardView: React.FC = () => {
                       s.createdAt
                     );
                     const isTrial = effectiveSub.isTrialActive;
+                    const quality = qualityByStoreId.get(s.id);
                     return (
                       <div key={s.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
@@ -551,9 +590,18 @@ export const AdminDashboardView: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-500 mt-1">
+                          <p className="text-xs text-slate-500 mt-1 tabular-nums">
                             Propriétaire : {s.ownerEmail || `ID: ${s.ownerId.slice(0, 8)}`} · WhatsApp : {s.whatsappNumber} · Ventes cumulées : {formatXOF(s.metrics.totalRevenueXOF)}
                           </p>
+                          {quality && quality.issues.length > 0 && (
+                            <p
+                              className={`text-xs mt-1 ${
+                                quality.needsCleanup ? 'text-amber-700 font-medium' : 'text-slate-500'
+                              }`}
+                            >
+                              Qualité fiche : {quality.issues.map((issue) => issue.label).join(' · ')}
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">

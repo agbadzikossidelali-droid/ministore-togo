@@ -7,6 +7,7 @@ import type {
   Product,
   Store
 } from '../types/index.ts';
+import { evaluatePromoCode, isFreeDeliveryUnlocked } from './businessHours.ts';
 
 export const MAX_QTY_PER_ORDER_LINE = 50;
 export const MAX_LINES_PER_ORDER = 50;
@@ -32,6 +33,8 @@ export interface RawOrderPreparationInput {
   deliveryZoneId?: string;
   deliveryFeeXOF?: number;
   subtotalXOF?: number;
+  discountXOF?: number;
+  promoCode?: string;
   totalXOF?: number;
   source?: OrderSource;
   clientRequestId?: string;
@@ -45,6 +48,8 @@ export interface VerifiedOrderComputation {
   deliveryZoneId?: string;
   deliveryFeeXOF: number;
   subtotalXOF: number;
+  discountXOF: number;
+  promoCode?: string;
   totalXOF: number;
   customerInfo: CustomerOrderInfo;
   source: OrderSource;
@@ -226,7 +231,21 @@ export function validateAndComputeOrder(params: {
     }
   }
 
-  const totalXOF = subtotalXOF + deliveryFeeXOF;
+  // Code promo vérifié côté serveur depuis les codes actifs de la boutique
+  const promoEval = evaluatePromoCode(store, subtotalXOF, input.promoCode);
+  if (input.promoCode?.trim() && promoEval.errorMessage) {
+    throw new Error(promoEval.errorMessage);
+  }
+  const discountXOF = promoEval.discountXOF;
+  const appliedPromoCode = promoEval.appliedPromo?.code;
+  const discountedSubtotalXOF = Math.max(0, subtotalXOF - discountXOF);
+
+  // Livraison gratuite automatique si le seuil défini par la boutique est atteint
+  if (input.deliveryMode === 'delivery' && isFreeDeliveryUnlocked(store, discountedSubtotalXOF)) {
+    deliveryFeeXOF = 0;
+  }
+
+  const totalXOF = discountedSubtotalXOF + deliveryFeeXOF;
   if (subtotalXOF <= 0 || totalXOF <= 0) {
     throw new Error('Le montant total de la commande doit être strictement supérieur à 0 FCFA.');
   }
@@ -255,6 +274,8 @@ export function validateAndComputeOrder(params: {
     deliveryZoneId: resolvedZoneId,
     deliveryFeeXOF,
     subtotalXOF,
+    discountXOF,
+    ...(appliedPromoCode ? { promoCode: appliedPromoCode } : {}),
     totalXOF,
     customerInfo: cleanCustomerInfo,
     source: input.source === 'whatsapp_direct' ? 'whatsapp_direct' : 'web_internal'

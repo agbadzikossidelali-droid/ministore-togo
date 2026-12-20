@@ -21,7 +21,7 @@ import {
 } from '../config/seoDiagnostic';
 import { buildProductSeoMeta, buildStoreSeoMeta } from '../lib/seoMetaBuilders';
 import { DEFAULT_PRODUCT_IMAGE_URL, MINISTORE_LOGO_URL } from '../lib/togoData';
-import type { Product, Store } from '../types';
+import type { Product, Store, StoreSocialLinks } from '../types';
 
 const SOCIAL_STORAGE_PREFIX = 'ministore_seo_socials_v1_';
 
@@ -55,6 +55,25 @@ function saveStoredSocials(storeId: string, links: MerchantSocialLinks): void {
   }
 }
 
+function resolveInitialSocials(store: Store): MerchantSocialLinks {
+  const fromStore = store.socialLinks;
+  const hasStoreLinks = Boolean(
+    fromStore && (fromStore.facebook || fromStore.instagram || fromStore.tiktok)
+  );
+  if (hasStoreLinks) {
+    const clean: MerchantSocialLinks = {};
+    for (const key of ['facebook', 'instagram', 'tiktok'] as const) {
+      const raw = fromStore?.[key];
+      if (typeof raw === 'string' && raw.trim()) {
+        const validated = validateSafeSocialUrl(key, raw);
+        if (validated) clean[key] = validated;
+      }
+    }
+    return clean;
+  }
+  return loadStoredSocials(store.id);
+}
+
 function scoreScaleClass(score: number): string {
   if (score <= 5) return 'scale-x-0';
   if (score <= 15) return 'scale-x-10';
@@ -76,6 +95,7 @@ export interface MerchantSeoDiagnosticProps {
   mode?: 'full' | 'compact';
   onAction: (actionId: SeoDiagnosticActionId) => void;
   onApplySuggestedDescription?: (description: string) => void;
+  onSaveSocialLinks?: (links: StoreSocialLinks) => Promise<void> | void;
   onOpenFullDiagnostic?: () => void;
   onNotify?: (message: string) => void;
 }
@@ -87,31 +107,38 @@ export const MerchantSeoDiagnostic: React.FC<MerchantSeoDiagnosticProps> = ({
   mode = 'full',
   onAction,
   onApplySuggestedDescription,
+  onSaveSocialLinks,
   onOpenFullDiagnostic,
   onNotify
 }) => {
   const [socialLinks, setSocialLinks] = useState<MerchantSocialLinks>(() =>
-    loadStoredSocials(store.id)
+    resolveInitialSocials(store)
   );
   const [isEditingSocials, setIsEditingSocials] = useState(false);
   const [draftFb, setDraftFb] = useState('');
   const [draftIg, setDraftIg] = useState('');
   const [draftTt, setDraftTt] = useState('');
   const [socialError, setSocialError] = useState<string | null>(null);
+  const [savingSocials, setSavingSocials] = useState(false);
 
   const [previewTargetId, setPreviewTargetId] = useState<'store' | string>('store');
   const [previewImgError, setPreviewImgError] = useState(false);
   const [copiedField, setCopiedField] = useState<'desc' | 'wa' | 'url' | null>(null);
 
   useEffect(() => {
-    const loaded = loadStoredSocials(store.id);
+    const loaded = resolveInitialSocials(store);
     setSocialLinks(loaded);
     setDraftFb(loaded.facebook || '');
     setDraftIg(loaded.instagram || '');
     setDraftTt(loaded.tiktok || '');
     setSocialError(null);
     setPreviewTargetId('store');
-  }, [store.id]);
+  }, [
+    store.id,
+    store.socialLinks?.facebook,
+    store.socialLinks?.instagram,
+    store.socialLinks?.tiktok
+  ]);
 
   const publicOrigin = useMemo(() => {
     if (typeof window === 'undefined') return 'https://ministore-togo.ai.studio';
@@ -163,7 +190,7 @@ export const MerchantSeoDiagnostic: React.FC<MerchantSeoDiagnosticProps> = ({
     }
   };
 
-  const handleSaveSocials = () => {
+  const handleSaveSocials = async () => {
     const fb = validateSafeSocialUrl('facebook', draftFb);
     if (fb === null) {
       setSocialError('Lien Facebook invalide : utilisez une adresse complète https://www.facebook.com/votre-page');
@@ -183,11 +210,27 @@ export const MerchantSeoDiagnostic: React.FC<MerchantSeoDiagnosticProps> = ({
     if (fb) next.facebook = fb;
     if (ig) next.instagram = ig;
     if (tt) next.tiktok = tt;
-    setSocialLinks(next);
-    saveStoredSocials(store.id, next);
     setSocialError(null);
-    setIsEditingSocials(false);
-    onNotify?.('Liens réseaux sociaux enregistrés dans votre diagnostic SEO.');
+    setSavingSocials(true);
+    try {
+      if (onSaveSocialLinks) {
+        await onSaveSocialLinks(next);
+      }
+      setSocialLinks(next);
+      saveStoredSocials(store.id, next);
+      setIsEditingSocials(false);
+      if (!onSaveSocialLinks) {
+        onNotify?.('Liens réseaux sociaux enregistrés dans votre diagnostic SEO.');
+      }
+    } catch (err) {
+      setSocialError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’enregistrer vos liens réseaux sociaux pour le moment.'
+      );
+    } finally {
+      setSavingSocials(false);
+    }
   };
 
   const handleItemAction = (actionId: SeoDiagnosticActionId) => {
@@ -394,13 +437,13 @@ export const MerchantSeoDiagnostic: React.FC<MerchantSeoDiagnosticProps> = ({
         ))}
       </ul>
 
-      {/* Social Links Inline Editor (local browser preference, strict HTTPS allowlist) */}
+      {/* Social Links Inline Editor (persisted to Firestore, strict HTTPS allowlist) */}
       {isEditingSocials && (
         <div className="px-5 sm:px-6 py-4 bg-[#FCFBF7] border-t border-stone-200 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-bold text-stone-900 inline-flex items-center gap-1.5">
               <Link2 className="w-3.5 h-3.5 text-[#0F5132]" />
-              <span>Vos pages réseaux sociaux (enregistrées localement sur cet appareil)</span>
+              <span>Vos pages réseaux sociaux (affichées publiquement sur votre boutique)</span>
             </h4>
             <button
               type="button"
@@ -453,16 +496,20 @@ export const MerchantSeoDiagnostic: React.FC<MerchantSeoDiagnosticProps> = ({
             <button
               type="button"
               onClick={() => setIsEditingSocials(false)}
-              className="px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100 rounded-lg cursor-pointer"
+              disabled={savingSocials}
+              className="px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100 rounded-lg cursor-pointer disabled:opacity-50"
             >
               Annuler
             </button>
             <button
               type="button"
-              onClick={handleSaveSocials}
-              className="px-4 py-1.5 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-semibold rounded-lg cursor-pointer"
+              onClick={() => {
+                void handleSaveSocials();
+              }}
+              disabled={savingSocials}
+              className="px-4 py-1.5 bg-[#0F5132] hover:bg-[#0A3822] disabled:opacity-60 text-white text-xs font-semibold rounded-lg cursor-pointer"
             >
-              Enregistrer les liens
+              {savingSocials ? 'Enregistrement...' : 'Enregistrer les liens'}
             </button>
           </div>
         </div>

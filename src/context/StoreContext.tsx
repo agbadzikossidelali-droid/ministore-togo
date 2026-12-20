@@ -22,6 +22,16 @@ import {
 import { isValidPublicImageUrl } from '../lib/urlValidation';
 import { formatStoreSaveFirestoreError, sanitizeStoreSlug } from '../lib/storePayload';
 import { canViewerAccessStorePrivateMetrics } from '../lib/authSecurity';
+import {
+  getBrowserNotificationPermission,
+  getOrderAlertPreferences,
+  playNewOrderChime,
+  requestBrowserNotificationPermission,
+  saveOrderAlertPreferences,
+  showOrderBrowserNotification,
+  type BrowserNotificationPermissionState,
+  type OrderAlertPreferences
+} from '../lib/orderNotifications';
 import { miniStoreEngine } from '../lib/storage';
 import {
   addReviewToFirestore,
@@ -54,7 +64,8 @@ import {
   StorePrivateMetrics,
   StoreSubscription,
   SubscriptionPayment,
-  UserRole
+  UserRole,
+  WishlistItemSnapshot
 } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -146,6 +157,7 @@ function recordCustomerTrackedStore(uid: string | undefined, storeId: string): s
 
 export type CreateOrderInput = Parameters<typeof miniStoreEngine.createOrder>[0] & {
   deliveryZoneId?: string;
+  promoCode?: string;
   clientRequestId?: string;
 };
 
@@ -178,9 +190,27 @@ interface StoreContextType {
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
   wishlist: string[];
-  toggleWishlist: (productId: string) => void;
+  wishlistItems: WishlistItemSnapshot[];
+  isWishlistOpen: boolean;
+  setIsWishlistOpen: (open: boolean) => void;
+  toggleWishlist: (
+    productId: string,
+    snapshot?: Omit<WishlistItemSnapshot, 'productId' | 'savedAt'>
+  ) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  latestNewOrderAlert: {
+    order: Order;
+    storeName: string;
+    triggeredAt: number;
+    isTest?: boolean;
+  } | null;
+  orderAlertPrefs: OrderAlertPreferences;
+  browserNotificationPermission: BrowserNotificationPermissionState;
+  setOrderSoundEnabled: (enabled: boolean) => void;
+  toggleBrowserOrderAlerts: () => Promise<void>;
+  dismissNewOrderAlert: () => void;
+  testOrderAlert: () => void;
   // Mutations
   saveStore: (data: Parameters<typeof miniStoreEngine.saveStore>[0]) => Promise<Store>;
   saveProduct: (data: Parameters<typeof miniStoreEngine.saveProduct>[0]) => Promise<Product>;
@@ -247,16 +277,68 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     resolveSubscriptionPaymentsEnabled(readRuntimeSubscriptionPaymentsFlag()) ? miniStoreEngine.getPayments() : []
   );
   const [wishlist, setWishlist] = useState<string[]>(() => miniStoreEngine.getWishlist());
+  const [wishlistItems, setWishlistItems] = useState<WishlistItemSnapshot[]>(() =>
+    miniStoreEngine.getWishlistItems()
+  );
   const [customerTrackedStoreIds, setCustomerTrackedStoreIds] = useState<string[]>([]);
   const [serverNowOffsetMs, setServerNowOffsetMs] = useState<number>(0);
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [latestNewOrderAlert, setLatestNewOrderAlert] = useState<{
+    order: Order;
+    storeName: string;
+    triggeredAt: number;
+    isTest?: boolean;
+  } | null>(null);
+  const [orderAlertPrefs, setOrderAlertPrefs] = useState<OrderAlertPreferences>(() =>
+    getOrderAlertPreferences()
+  );
+  const orderAlertPrefsRef = useRef<OrderAlertPreferences>(orderAlertPrefs);
+  orderAlertPrefsRef.current = orderAlertPrefs;
+  const [browserNotificationPermission, setBrowserNotificationPermission] =
+    useState<BrowserNotificationPermissionState>(() => getBrowserNotificationPermission());
+  const hydratedOrderStoresRef = useRef<Set<string>>(new Set());
+  const seenOrderIdsByStoreRef = useRef<Map<string, Set<string>>>(new Map());
 
   // Selected store for merchant management
   const [activeMerchantStoreId, setActiveMerchantStoreId] = useState<string>('');
   const migrationCheckedRef = useRef<boolean>(false);
+
+  const triggerNewOrderAlert = useCallback(
+    (order: Order, storeName: string, isTest = false) => {
+      setLatestNewOrderAlert({
+        order,
+        storeName,
+        triggeredAt: Date.now(),
+        ...(isTest ? { isTest: true } : {})
+      });
+      if (orderAlertPrefsRef.current.soundEnabled) {
+        playNewOrderChime();
+      }
+      if (orderAlertPrefsRef.current.browserEnabled) {
+        void showOrderBrowserNotification(order, storeName);
+      }
+    },
+    []
+  );
+
+  const setOrderSoundEnabled = useCallback((enabled: boolean) => {
+    setOrderAlertPrefs((prev) => {
+      const next = { ...prev, soundEnabled: enabled };
+      saveOrderAlertPreferences(next);
+      return next;
+    });
+    if (enabled) {
+      playNewOrderChime();
+    }
+  }, []);
+
+  const dismissNewOrderAlert = useCallback(() => {
+    setLatestNewOrderAlert(null);
+  }, []);
 
   // Charger la liste ciblée des boutiques où ce client a déjà commandé (évite le scan O(N) global)
   useEffect(() => {
@@ -412,6 +494,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Storage engine subscription (favoris + mode local hors Firebase)
     const unsubscribeLocal = miniStoreEngine.subscribe(() => {
       setWishlist([...miniStoreEngine.getWishlist()]);
+      setWishlistItems([...miniStoreEngine.getWishlistItems()]);
       if (!isFirebaseConnected) {
         setRawStores([...miniStoreEngine.getStores()]);
         setProducts([...miniStoreEngine.getProducts()]);
@@ -672,10 +755,37 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       // Merchant / Admin: full order list ONLY for active store if authorized
       if (!authLoading && activeMerchantStoreId && firebaseUser && canManageActiveMerchantStore) {
+        const listenedStoreId = activeMerchantStoreId;
+        hydratedOrderStoresRef.current.delete(listenedStoreId);
+        seenOrderIdsByStoreRef.current.delete(listenedStoreId);
+
         unsubscribers.push(
-          listenOrdersForStore(activeMerchantStoreId, (cloudOrders) => {
+          listenOrdersForStore(listenedStoreId, (cloudOrders) => {
+            const seenSet = seenOrderIdsByStoreRef.current.get(listenedStoreId) ?? new Set<string>();
+            if (!hydratedOrderStoresRef.current.has(listenedStoreId)) {
+              cloudOrders.forEach((o) => seenSet.add(o.id));
+              seenOrderIdsByStoreRef.current.set(listenedStoreId, seenSet);
+              hydratedOrderStoresRef.current.add(listenedStoreId);
+            } else {
+              const newlyArrivedPending: Order[] = [];
+              for (const ord of cloudOrders) {
+                if (!seenSet.has(ord.id)) {
+                  seenSet.add(ord.id);
+                  if (ord.status === 'pending') {
+                    newlyArrivedPending.push(ord);
+                  }
+                }
+              }
+              seenOrderIdsByStoreRef.current.set(listenedStoreId, seenSet);
+              if (newlyArrivedPending.length > 0) {
+                const storeName =
+                  rawStoresRef.current.find((s) => s.id === listenedStoreId)?.name || 'Votre boutique';
+                triggerNewOrderAlert(newlyArrivedPending[0], storeName);
+              }
+            }
+
             setOrders((prev) => {
-              const others = prev.filter((o) => o.storeId !== activeMerchantStoreId);
+              const others = prev.filter((o) => o.storeId !== listenedStoreId);
               return [...cloudOrders, ...others];
             });
           })
@@ -1034,8 +1144,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartTotalXOF = cart.reduce((sum, item) => sum + item.unitPriceXOF * item.quantity, 0);
 
-  const toggleWishlist = (productId: string) => {
-    const isFav = miniStoreEngine.toggleWishlist(productId);
+  const toggleWishlist = (
+    productId: string,
+    snapshot?: Omit<WishlistItemSnapshot, 'productId' | 'savedAt'>
+  ) => {
+    const isFav = miniStoreEngine.toggleWishlist(productId, snapshot);
     showToast(isFav ? 'Ajouté à vos favoris' : 'Retiré de vos favoris');
   };
 
@@ -1291,6 +1404,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           })),
           deliveryMode: data.deliveryMode,
           deliveryZoneId: data.deliveryZoneId,
+          ...(data.promoCode ? { promoCode: data.promoCode } : {}),
           source: data.source,
           clientRequestId: data.clientRequestId
         })
@@ -1330,6 +1444,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (prev.some((o) => o.id === ord.id)) return prev;
       return [ord, ...prev];
     });
+    if (!isFirebaseConnected && ord.storeId === activeMerchantStoreId && ord.status === 'pending') {
+      triggerNewOrderAlert(ord, store?.name || 'Votre boutique');
+    }
     clearCart();
     return ord;
   };
@@ -1801,9 +1918,72 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isCartOpen,
         setIsCartOpen,
         wishlist,
+        wishlistItems,
+        isWishlistOpen,
+        setIsWishlistOpen,
         toggleWishlist,
         toastMessage,
         showToast,
+        latestNewOrderAlert,
+        orderAlertPrefs,
+        browserNotificationPermission,
+        setOrderSoundEnabled,
+        toggleBrowserOrderAlerts: async () => {
+          if (orderAlertPrefs.browserEnabled) {
+            const next = { ...orderAlertPrefs, browserEnabled: false };
+            setOrderAlertPrefs(next);
+            saveOrderAlertPreferences(next);
+            showToast('Notifications navigateur désactivées.');
+            return;
+          }
+          const permission = await requestBrowserNotificationPermission();
+          setBrowserNotificationPermission(permission);
+          if (permission === 'granted') {
+            const next = { ...orderAlertPrefs, browserEnabled: true };
+            setOrderAlertPrefs(next);
+            saveOrderAlertPreferences(next);
+            showToast('Notifications temps réel activées sur cet appareil.');
+          } else if (permission === 'unsupported') {
+            showToast('Votre navigateur ne prend pas en charge les notifications push locales.');
+          } else {
+            showToast('Autorisez les notifications dans les réglages du navigateur pour recevoir les alertes.');
+          }
+        },
+        dismissNewOrderAlert,
+        testOrderAlert: () => {
+          const store = activeMerchantStore;
+          const nowIso = new Date().toISOString();
+          const mockOrder: Order = {
+            id: 'alert_test_preview',
+            orderCode: 'TEST-01',
+            storeId: store?.id || 'demo',
+            customerInfo: {
+              fullName: 'Afi Mensah (démo)',
+              phone: '+22890000000',
+              city: store?.city || 'Lomé',
+              neighborhood: store?.neighborhood || 'Tokoin'
+            },
+            deliveryMode: 'delivery',
+            totalXOF: 15000,
+            subtotalXOF: 14000,
+            deliveryFeeXOF: 1000,
+            status: 'pending',
+            stockReserved: false,
+            source: 'web_internal',
+            items: [
+              {
+                productId: 'demo',
+                title: 'Article de démonstration',
+                quantity: 1,
+                unitPriceXOF: 14000,
+                totalPriceXOF: 14000
+              }
+            ],
+            createdAt: nowIso,
+            updatedAt: nowIso
+          };
+          triggerNewOrderAlert(mockOrder, store?.name || 'Votre boutique', true);
+        },
         saveStore,
         saveProduct,
         deleteProduct,

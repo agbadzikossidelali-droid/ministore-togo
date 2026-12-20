@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ChevronDown,
   Compass,
+  Heart,
   LogOut,
   Menu,
   Package,
@@ -33,6 +34,8 @@ export const Navbar: React.FC = () => {
     navigateTo,
     cartCount,
     setIsCartOpen,
+    wishlist,
+    setIsWishlistOpen,
     stores,
     activeMerchantStore,
     setActiveMerchantStoreId,
@@ -214,6 +217,22 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <PWAInstallButton variant="compact" className="hidden sm:inline-flex" />
 
+          {/* Favorites Button */}
+          <button
+            type="button"
+            onClick={() => setIsWishlistOpen(true)}
+            className="relative min-w-[40px] sm:min-w-[44px] min-h-[40px] sm:min-h-[44px] flex items-center justify-center text-stone-700 hover:text-rose-600 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
+            aria-label="Voir mes favoris"
+            title="Mes favoris"
+          >
+            <Heart className={`w-5 h-5 ${wishlist.length > 0 ? 'text-rose-600 fill-rose-600/15' : ''}`} />
+            {wishlist.length > 0 && (
+              <span className="absolute top-1 right-1 bg-rose-600 text-white text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center shadow-xs">
+                {wishlist.length}
+              </span>
+            )}
+          </button>
+
           {/* Cart Button */}
           <button
             type="button"
@@ -273,6 +292,25 @@ export const Navbar: React.FC = () => {
                   >
                     <User className="w-4 h-4 text-[#0F5132]" />
                     <span>Mon compte & Commandes</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAccountMenu(false);
+                      setIsWishlistOpen(true);
+                    }}
+                    className="w-full text-left px-3 py-2 flex items-center justify-between hover:bg-stone-50 text-stone-700 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Heart className="w-4 h-4 text-rose-600" />
+                      <span>Mes favoris</span>
+                    </span>
+                    {wishlist.length > 0 && (
+                      <span className="text-[11px] font-mono text-stone-500 tabular-nums">
+                        {wishlist.length}
+                      </span>
+                    )}
                   </button>
 
                   {isMerchant && (
@@ -427,6 +465,25 @@ export const Navbar: React.FC = () => {
           >
             <Compass className="w-4 h-4 text-[#0F5132]" />
             <span>Boutiques du Togo</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setIsWishlistOpen(true);
+            }}
+            className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-between text-stone-700 hover:bg-stone-50"
+          >
+            <span className="flex items-center gap-2.5">
+              <Heart className="w-4 h-4 text-rose-600" />
+              <span>Mes favoris</span>
+            </span>
+            {wishlist.length > 0 && (
+              <span className="text-[11px] font-mono text-stone-500 tabular-nums">
+                {wishlist.length}
+              </span>
+            )}
           </button>
 
           <button

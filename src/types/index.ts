@@ -81,6 +81,27 @@ export interface OrderTrackingInfo {
   updatedAt: string;
 }
 
+export interface StoreSocialLinks {
+  facebook?: string;
+  instagram?: string;
+  tiktok?: string;
+}
+
+export interface StoreBusinessHours {
+  enabled: boolean;
+  openTime: string; // "HH:MM", ex: "08:30"
+  closeTime: string; // "HH:MM", ex: "19:00"
+  days: number[]; // 0 (Dim) à 6 (Sam)
+}
+
+export interface StorePromoCode {
+  code: string; // ex: "LOME10"
+  discountType: 'percent' | 'fixed';
+  discountValue: number; // % (1-90) ou FCFA
+  minOrderXOF?: number;
+  isActive: boolean;
+}
+
 export interface Store {
   id: string;
   ownerId: string;
@@ -101,6 +122,10 @@ export interface Store {
   metrics: StoreMetrics;
   floozNumber?: string; // Numéro Flooz perso du commerçant pour recevoir les paiements de commandes
   mixxNumber?: string; // Numéro Mixx perso du commerçant
+  socialLinks?: StoreSocialLinks;
+  businessHours?: StoreBusinessHours;
+  freeDeliveryThresholdXOF?: number;
+  promoCodes?: StorePromoCode[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -190,6 +215,8 @@ export interface Order {
   deliveryMode: DeliveryMode;
   deliveryFeeXOF: number;
   subtotalXOF: number;
+  discountXOF?: number;
+  promoCode?: string;
   totalXOF: number;
   status: OrderStatus;
   rejectionReason?: string;
@@ -241,3 +268,16 @@ export interface CartItem {
   quantity: number;
   unitPriceXOF: number;
 }
+
+export interface WishlistItemSnapshot {
+  productId: string;
+  storeId: string;
+  storeSlug?: string;
+  storeName?: string;
+  title: string;
+  category: string;
+  priceXOF: number;
+  imageUrl: string;
+  savedAt: string;
+}
+

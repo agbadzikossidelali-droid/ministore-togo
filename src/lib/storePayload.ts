@@ -1,4 +1,13 @@
-import type { DeliveryZone, Store, StoreDeliverySettings, StoreSector } from '../types';
+import type {
+  DeliveryZone,
+  Store,
+  StoreBusinessHours,
+  StoreDeliverySettings,
+  StorePromoCode,
+  StoreSector,
+  StoreSocialLinks
+} from '../types';
+import { DEFAULT_BUSINESS_HOURS, sanitizeBusinessHours, sanitizePromoCodes } from './businessHours';
 import { isValidPublicImageUrl } from './urlValidation';
 
 export const ALLOWED_STORE_SECTORS: ReadonlySet<StoreSector> = new Set<StoreSector>([
@@ -27,6 +36,10 @@ export const STORE_MUTABLE_SETTINGS_KEYS = [
   'addressDetails',
   'floozNumber',
   'mixxNumber',
+  'socialLinks',
+  'businessHours',
+  'freeDeliveryThresholdXOF',
+  'promoCodes',
   'deliverySettings',
   'isActive',
   'updatedAt'
@@ -47,9 +60,63 @@ export interface StoreSettingsUpdatePayload {
   addressDetails: string;
   floozNumber: string;
   mixxNumber: string;
+  socialLinks: StoreSocialLinks;
+  businessHours: StoreBusinessHours;
+  freeDeliveryThresholdXOF: number;
+  promoCodes: StorePromoCode[];
   deliverySettings: StoreDeliverySettings;
   isActive: boolean;
   updatedAt: string;
+}
+
+const SOCIAL_ALLOWLIST: Record<keyof StoreSocialLinks, { hosts: string[]; label: string; example: string }> = {
+  facebook: {
+    hosts: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.com', 'www.fb.com'],
+    label: 'Facebook',
+    example: 'https://www.facebook.com/votre-page'
+  },
+  instagram: {
+    hosts: ['instagram.com', 'www.instagram.com'],
+    label: 'Instagram',
+    example: 'https://www.instagram.com/votre-compte'
+  },
+  tiktok: {
+    hosts: ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'],
+    label: 'TikTok',
+    example: 'https://www.tiktok.com/@votre-compte'
+  }
+};
+
+export function sanitizeStoreSocialLinks(raw: unknown): StoreSocialLinks {
+  if (!raw || typeof raw !== 'object') return {};
+  const input = raw as Record<string, unknown>;
+  const cleaned: StoreSocialLinks = {};
+  for (const key of ['facebook', 'instagram', 'tiktok'] as const) {
+    const val = String(input[key] ?? '')
+      .replace(/[\r\n]+/g, '')
+      .trim();
+    if (!val) continue;
+    const rule = SOCIAL_ALLOWLIST[key];
+    if (val.length > 300) {
+      throw new Error(`Lien ${rule.label} trop long (≤ 300 caractères).`);
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(val);
+    } catch {
+      throw new Error(`Lien ${rule.label} invalide : utilisez ${rule.example}`);
+    }
+    if (
+      parsed.protocol !== 'https:' ||
+      !rule.hosts.includes(parsed.hostname.toLowerCase()) ||
+      !parsed.pathname ||
+      parsed.pathname === '/'
+    ) {
+      throw new Error(`Lien ${rule.label} invalide : utilisez ${rule.example}`);
+    }
+    cleaned[key] = parsed.toString();
+  }
+  return cleaned;
 }
 
 const VALID_TIMESTAMP_REGEX = /^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]).*$/;
@@ -180,6 +247,14 @@ export function buildStoreSettingsUpdatePayload(
     zones: sanitizeDeliveryZones(rawDelivery.zones)
   };
 
+  const cleanBusinessHours = sanitizeBusinessHours(store.businessHours);
+  const rawFreeThreshold = Number(store.freeDeliveryThresholdXOF || 0);
+  const freeDeliveryThresholdXOF =
+    Number.isFinite(rawFreeThreshold) && rawFreeThreshold > 0
+      ? Math.min(50_000_000, Math.round(rawFreeThreshold))
+      : 0;
+  const promoCodes = sanitizePromoCodes(store.promoCodes);
+
   return {
     name,
     slug: cleanSlug,
@@ -194,6 +269,10 @@ export function buildStoreSettingsUpdatePayload(
     addressDetails: sanitizeSingleLineString(store.addressDetails, 250),
     floozNumber: sanitizeSingleLineString(store.floozNumber, 30),
     mixxNumber: sanitizeSingleLineString(store.mixxNumber, 30),
+    socialLinks: sanitizeStoreSocialLinks(store.socialLinks),
+    businessHours: cleanBusinessHours ?? DEFAULT_BUSINESS_HOURS,
+    freeDeliveryThresholdXOF,
+    promoCodes,
     deliverySettings,
     isActive: Boolean(store.isActive),
     updatedAt: sanitizeTimestamp(nowIso, new Date().toISOString())
@@ -248,6 +327,7 @@ export function formatStoreSaveFirestoreError(
   // Préserver les erreurs de validation locales déjà formulées en français
   if (
     message.startsWith('URL ') ||
+    message.startsWith('Lien ') ||
     message.startsWith('Le nom de la boutique') ||
     message.startsWith('Identifiant URL') ||
     message.startsWith('Numéro WhatsApp') ||

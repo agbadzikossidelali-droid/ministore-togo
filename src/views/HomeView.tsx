@@ -10,10 +10,12 @@ import {
   MessageCircle,
   Package,
   QrCode,
+  Search,
   ShieldCheck,
   Sparkles,
   Star,
   Store as StoreIcon,
+  X,
   Zap
 } from 'lucide-react';
 import { StoreCardGridSkeleton } from '../components/PageSkeleton';
@@ -24,6 +26,7 @@ import { MINISTORE_PAYMENT_CONFIG } from '../config/paymentConfig';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { resolveEffectiveSubscription } from '../lib/subscriptionUtils';
+import { auditStoreQuality } from '../lib/storeQuality';
 import {
   DEFAULT_STORE_BANNER_URL,
   DEMO_SHOWCASE_STORE_IDS,
@@ -76,21 +79,56 @@ export const HomeView: React.FC = () => {
   } = useStore();
   const faqItems = buildFaqItems(isPilotPaymentsDisabled);
   const [selectedSector, setSelectedSector] = useState<StoreSector | 'all'>('all');
+  const [selectedCity, setSelectedCity] = useState<string>('all');
+  const [storeSearch, setStoreSearch] = useState<string>('');
   const [pricingCycle, setPricingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
+  const normalizeText = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+  const sectorLabelById = new Map(SECTORS_LIST.map((s) => [s.id, s.label]));
   const nowMs = Date.now() + serverNowOffsetMs;
   const publicStores = stores.filter((s) => s.isActive);
-  const filteredStores = (
-    selectedSector === 'all'
-      ? publicStores
-      : publicStores.filter((s) => s.sector === selectedSector)
-  )
+  const availableCities = Array.from(
+    new Set(publicStores.map((s) => (s.city || '').trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, 'fr'));
+
+  const normalizedQuery = normalizeText(storeSearch.trim());
+  const hasActiveDirectoryFilter =
+    selectedSector !== 'all' || selectedCity !== 'all' || Boolean(normalizedQuery);
+
+  const filteredStores = publicStores
+    .filter((s) => {
+      if (selectedSector !== 'all' && s.sector !== selectedSector) return false;
+      if (selectedCity !== 'all' && (s.city || '').trim().toLowerCase() !== selectedCity.toLowerCase()) {
+        return false;
+      }
+      if (!normalizedQuery) return true;
+      const haystack = normalizeText(
+        [
+          s.name,
+          s.description,
+          s.city,
+          s.neighborhood,
+          s.sector,
+          sectorLabelById.get(s.sector) || ''
+        ].join(' ')
+      );
+      return haystack.includes(normalizedQuery);
+    })
     .slice()
     .sort((a, b) => {
       const effA = resolveEffectiveSubscription(a.subscription, nowMs, a.createdAt);
       const effB = resolveEffectiveSubscription(b.subscription, nowMs, b.createdAt);
-      return Number(effB.priorityListing) - Number(effA.priorityListing);
+      const priorityDiff = Number(effB.priorityListing) - Number(effA.priorityListing);
+      if (priorityDiff !== 0) return priorityDiff;
+      const qualA = auditStoreQuality(a).priorityScore;
+      const qualB = auditStoreQuality(b).priorityScore;
+      return qualB - qualA;
     });
 
   const activeStoresById = new Map(publicStores.map((s) => [s.id, s]));
@@ -214,46 +252,115 @@ export const HomeView: React.FC = () => {
 
       {/* Featured Stores Showcase */}
       <section id="boutiques-togo" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-[#0F5132] mb-1">
-              Marché Togolais
+        <div className="flex flex-col gap-5 mb-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-[#0F5132] mb-1">
+                Marché Togolais
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
+                Boutiques actives sur MINISTORE
+              </h2>
+              <p className="text-xs sm:text-sm text-stone-600 mt-1">
+                Mode wax, électronique, épicerie fine et artisanat à Lomé et dans tout le pays.
+              </p>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-              Boutiques actives sur MINISTORE
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-600 mt-1">
-              Mode wax, électronique, épicerie fine et artisanat à Lomé et dans tout le pays.
-            </p>
+
+            {/* Search & City Filter */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={storeSearch}
+                  onChange={(e) => setStoreSearch(e.target.value)}
+                  placeholder="Nom, quartier (Agoè, Tokoin)..."
+                  aria-label="Rechercher une boutique"
+                  className="w-full min-h-[42px] pl-9 pr-8 py-2 text-xs bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0F5132]/30 focus:border-[#0F5132] shadow-2xs"
+                />
+                {storeSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setStoreSearch('')}
+                    aria-label="Effacer la recherche"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {availableCities.length > 0 && (
+                <div className="relative sm:w-44">
+                  <MapPin className="w-4 h-4 text-[#0F5132] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    value={selectedCity}
+                    onChange={(e) => setSelectedCity(e.target.value)}
+                    aria-label="Filtrer par ville"
+                    className="w-full min-h-[42px] pl-9 pr-3 py-2 text-xs font-medium bg-white border border-stone-200 rounded-xl text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#0F5132]/30 focus:border-[#0F5132] shadow-2xs cursor-pointer"
+                  >
+                    <option value="all">Toutes les villes</option>
+                    {availableCities.map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Sector Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
-            <button
-              type="button"
-              onClick={() => setSelectedSector('all')}
-              className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
-                selectedSector === 'all'
-                  ? 'bg-[#0F5132] text-white shadow-xs'
-                  : 'bg-white border border-stone-200 text-stone-700 hover:bg-[#F7F2E8]'
-              }`}
-            >
-              Toutes ({publicStores.length})
-            </button>
-            {SECTORS_LIST.slice(0, 6).map((sec) => (
+          {/* Sector Filter Chips & Active Filter Summary */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
               <button
                 type="button"
-                key={sec.id}
-                onClick={() => setSelectedSector(sec.id)}
-                className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
-                  selectedSector === sec.id
+                onClick={() => setSelectedSector('all')}
+                className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  selectedSector === 'all'
                     ? 'bg-[#0F5132] text-white shadow-xs'
                     : 'bg-white border border-stone-200 text-stone-700 hover:bg-[#F7F2E8]'
                 }`}
               >
-                {sec.label}
+                Toutes ({publicStores.length})
               </button>
-            ))}
+              {SECTORS_LIST.slice(0, 6).map((sec) => (
+                <button
+                  type="button"
+                  key={sec.id}
+                  onClick={() => setSelectedSector(sec.id)}
+                  className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    selectedSector === sec.id
+                      ? 'bg-[#0F5132] text-white shadow-xs'
+                      : 'bg-white border border-stone-200 text-stone-700 hover:bg-[#F7F2E8]'
+                  }`}
+                >
+                  {sec.label}
+                </button>
+              ))}
+            </div>
+
+            {hasActiveDirectoryFilter && (
+              <div className="flex items-center gap-2.5 text-xs text-stone-500 shrink-0">
+                <span>
+                  <strong className="text-stone-900 tabular-nums">{filteredStores.length}</strong>{' '}
+                  résultat{filteredStores.length > 1 ? 's' : ''}
+                </span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSector('all');
+                    setSelectedCity('all');
+                    setStoreSearch('');
+                  }}
+                  className="text-[#0F5132] font-semibold hover:underline cursor-pointer"
+                >
+                  Réinitialiser
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -263,13 +370,21 @@ export const HomeView: React.FC = () => {
         ) : filteredStores.length === 0 ? (
           <div className="bg-white rounded-2xl border border-stone-200 p-10 text-center space-y-3">
             <StoreIcon className="w-10 h-10 text-stone-300 mx-auto" />
-            <p className="text-sm font-bold text-stone-900">Aucune boutique active dans ce secteur</p>
+            <p className="text-sm font-bold text-stone-900">
+              {storeSearch.trim() || selectedCity !== 'all'
+                ? 'Aucune boutique ne correspond à votre recherche'
+                : 'Aucune boutique active dans ce secteur'}
+            </p>
             <p className="text-xs text-stone-500">
-              Affichez toutes les boutiques ou lancez la vôtre gratuitement dès aujourd’hui.
+              Modifiez vos filtres ou lancez votre propre boutique gratuitement dès aujourd’hui.
             </p>
             <button
               type="button"
-              onClick={() => setSelectedSector('all')}
+              onClick={() => {
+                setSelectedSector('all');
+                setSelectedCity('all');
+                setStoreSearch('');
+              }}
               className="px-4 py-2 bg-[#0F5132] text-white text-xs font-semibold rounded-xl cursor-pointer"
             >
               Voir toutes les boutiques

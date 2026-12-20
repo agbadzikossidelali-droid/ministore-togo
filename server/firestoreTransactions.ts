@@ -217,6 +217,8 @@ export async function verifyAndCreateOrderWithTransaction(params: {
       deliveryMode: verified.deliveryMode,
       deliveryFeeXOF: verified.deliveryFeeXOF,
       subtotalXOF: verified.subtotalXOF,
+      ...(verified.discountXOF > 0 ? { discountXOF: verified.discountXOF } : {}),
+      ...(verified.promoCode ? { promoCode: verified.promoCode } : {}),
       totalXOF: verified.totalXOF,
       status: 'pending',
       stockReserved: false,

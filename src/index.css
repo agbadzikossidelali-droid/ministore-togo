@@ -171,3 +171,28 @@
   }
 }
 
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .receipt-print-sheet,
+  .receipt-print-sheet * {
+    visibility: visible;
+  }
+  .receipt-print-backdrop {
+    position: static;
+    padding: 0;
+    background: #ffffff;
+  }
+  .receipt-print-sheet {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: none;
+    box-shadow: none;
+    border: none;
+    border-radius: 0;
+    background: #ffffff;
+  }
+}

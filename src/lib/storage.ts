@@ -16,8 +16,10 @@ import {
   Review,
   Store,
   SubscriptionPayment,
-  UserProfile
+  UserProfile,
+  WishlistItemSnapshot
 } from '../types';
+import { isValidPublicImageUrl } from './urlValidation';
 
 const STORAGE_KEYS = {
   STORES: 'ministore_togo_stores_v1',
@@ -27,7 +29,8 @@ const STORAGE_KEYS = {
   PAYMENTS: 'ministore_togo_payments_v1',
   USERS: 'ministore_togo_users_v1',
   CURRENT_USER: 'ministore_togo_current_user_v1',
-  WISHLIST: 'ministore_togo_wishlist_v1'
+  WISHLIST: 'ministore_togo_wishlist_v1',
+  WISHLIST_ITEMS: 'ministore_togo_wishlist_items_v1'
 };
 
 // Realistic Togolese Seed Data
@@ -816,6 +819,8 @@ class MiniStoreStorageEngine {
       deliveryMode: verified.deliveryMode,
       deliveryFeeXOF: verified.deliveryFeeXOF,
       subtotalXOF: verified.subtotalXOF,
+      ...(verified.discountXOF > 0 ? { discountXOF: verified.discountXOF } : {}),
+      ...(verified.promoCode ? { promoCode: verified.promoCode } : {}),
       totalXOF: verified.totalXOF,
       status: 'pending',
       stockReserved: false, // In pending mode, stock is not locked yet
@@ -1223,24 +1228,70 @@ class MiniStoreStorageEngine {
   public getWishlist(): string[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.WISHLIST);
-      return data ? JSON.parse(data) : [];
+      const parsed = data ? (JSON.parse(data) as unknown) : [];
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
     } catch {
       return [];
     }
   }
 
-  public toggleWishlist(productId: string): boolean {
+  public getWishlistItems(): WishlistItemSnapshot[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.WISHLIST_ITEMS);
+      const parsed = data ? (JSON.parse(data) as unknown) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((item): item is WishlistItemSnapshot =>
+          Boolean(item && typeof item === 'object' && typeof (item as WishlistItemSnapshot).productId === 'string')
+        )
+        .map((item) => ({
+          ...item,
+          imageUrl: item.imageUrl && isValidPublicImageUrl(item.imageUrl) ? item.imageUrl : ''
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  public toggleWishlist(
+    productId: string,
+    snapshot?: Omit<WishlistItemSnapshot, 'productId' | 'savedAt'>
+  ): boolean {
     const list = this.getWishlist();
+    const items = this.getWishlistItems();
     const index = list.indexOf(productId);
     let isFav = false;
     if (index === -1) {
       list.push(productId);
+      if (snapshot) {
+        const nextSnapshot: WishlistItemSnapshot = {
+          productId,
+          storeId: snapshot.storeId,
+          storeSlug: snapshot.storeSlug,
+          storeName: snapshot.storeName,
+          title: snapshot.title.slice(0, 140),
+          category: snapshot.category.slice(0, 80),
+          priceXOF: Number.isFinite(snapshot.priceXOF) && snapshot.priceXOF >= 0 ? Math.round(snapshot.priceXOF) : 0,
+          imageUrl: snapshot.imageUrl && isValidPublicImageUrl(snapshot.imageUrl) ? snapshot.imageUrl : '',
+          savedAt: new Date().toISOString()
+        };
+        const existingIdx = items.findIndex((i) => i.productId === productId);
+        if (existingIdx >= 0) items[existingIdx] = nextSnapshot;
+        else items.unshift(nextSnapshot);
+      }
       isFav = true;
     } else {
       list.splice(index, 1);
+      const itemIdx = items.findIndex((i) => i.productId === productId);
+      if (itemIdx >= 0) items.splice(itemIdx, 1);
       isFav = false;
     }
-    localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(list));
+    try {
+      localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(list));
+      localStorage.setItem(STORAGE_KEYS.WISHLIST_ITEMS, JSON.stringify(items.slice(0, 50)));
+    } catch {
+      // Ignore storage quota errors
+    }
     this.notify();
     return isFav;
   }

@@ -9,7 +9,9 @@ import { RefreshCw } from 'lucide-react';
 import { AuthModal } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
+import { WishlistDrawer } from './components/WishlistDrawer';
 import { Navbar } from './components/Navbar';
+import { NewOrderAlertBanner } from './components/NewOrderAlertBanner';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PageSkeleton, TopRouteProgressBar } from './components/PageSkeleton';
 import { Toast } from './components/Toast';
@@ -219,7 +221,9 @@ const MainAppContent: React.FC = () => {
         </main>
         <Footer />
         <CartDrawer />
+        <WishlistDrawer />
         <AuthModal />
+        <NewOrderAlertBanner />
         <Toast />
       </div>
     </MotionConfig>

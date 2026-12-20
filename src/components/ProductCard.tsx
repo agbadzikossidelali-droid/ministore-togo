@@ -162,7 +162,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              toggleWishlist(product.id);
+              toggleWishlist(product.id, {
+                storeId: product.storeId,
+                storeSlug,
+                storeName,
+                title: product.title,
+                category: product.category,
+                priceXOF: currentPrice,
+                imageUrl: mainImage?.url || ''
+              });
             }}
             className={`absolute top-2 right-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
               isFavorite ? 'bg-rose-50 text-rose-600' : 'bg-white/85 text-stone-600 hover:text-rose-600'

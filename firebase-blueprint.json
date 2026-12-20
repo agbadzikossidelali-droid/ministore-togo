@@ -49,6 +49,14 @@
         "addressDetails": { "type": "string", "maxLength": 250 },
         "floozNumber": { "type": "string", "maxLength": 30 },
         "mixxNumber": { "type": "string", "maxLength": 30 },
+        "socialLinks": {
+          "type": "object",
+          "properties": {
+            "facebook": { "type": "string", "maxLength": 300 },
+            "instagram": { "type": "string", "maxLength": 300 },
+            "tiktok": { "type": "string", "maxLength": 300 }
+          }
+        },
         "deliverySettings": { "type": "object" },
         "subscription": { "type": "object" },
         "metrics": { "type": "object" },

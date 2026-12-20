@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
+  Check,
   Clock,
+  ExternalLink,
   Heart,
   MapPin,
   MessageCircle,
@@ -16,8 +19,10 @@ import {
 import { ProductGridSkeleton, StorePublicViewSkeleton } from '../components/PageSkeleton';
 import { ProductCard } from '../components/ProductCard';
 import { QRModal } from '../components/QRModal';
+import { validateSafeSocialUrl } from '../config/seoDiagnostic';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
+import { resolveStoreOpenStatus } from '../lib/businessHours';
 import { resolveEffectiveSubscription } from '../lib/subscriptionUtils';
 import {
   DEFAULT_STORE_BANNER_URL,
@@ -35,10 +40,13 @@ interface StorePublicViewProps {
 }
 
 export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialProductId }) => {
-  const { firebaseUser, isAdmin, isFirebaseConnected } = useAuth();
-  const { stores, products, reviews, navigateTo, serverNowOffsetMs, isStoreProductsLoading } = useStore();
+  const { firebaseUser, isAdmin, isMerchant, isFirebaseConnected, openAuthModal } = useAuth();
+  const { stores, products, reviews, navigateTo, serverNowOffsetMs, isStoreProductsLoading, showToast } = useStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [copiedStoreLink, setCopiedStoreLink] = useState(false);
   const [isQRModalOpen, setIsQRModalOpen] = useState(false);
   const [isHydratingStore, setIsHydratingStore] = useState(true);
   const [productLoadTimedOut, setProductLoadTimedOut] = useState(false);
@@ -48,6 +56,8 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
     setProductLoadTimedOut(false);
     setSearchQuery('');
     setSelectedCategory('all');
+    setSortBy('newest');
+    setOnlyInStock(false);
     const storeTimer = setTimeout(() => setIsHydratingStore(false), 1800);
     const productTimer = setTimeout(() => setProductLoadTimedOut(true), 2400);
     return () => {
@@ -93,20 +103,73 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
   // Extract unique categories
   const categories = Array.from(new Set(storeProducts.map((p) => p.category)));
 
-  // Filtered products by search & category
-  const filteredProducts = storeProducts.filter((p) => {
-    const matchesCategory = selectedCategory === 'all' || p.category === selectedCategory;
-    const matchesSearch =
-      p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.description.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  // Filtered & sorted products by search, category, stock availability, and sort order
+  const filteredProducts = storeProducts
+    .filter((p) => {
+      const matchesCategory = selectedCategory === 'all' || p.category === selectedCategory;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q);
+      const totalStock =
+        p.hasVariants && p.variants && p.variants.length > 0
+          ? p.variants.reduce((sum, v) => sum + Math.max(0, v.stockQuantity || 0), 0)
+          : Math.max(0, p.stockQuantity || 0);
+      const matchesStock = !onlyInStock || totalStock > 0;
+      return matchesCategory && matchesSearch && matchesStock;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (sortBy === 'price_asc') return a.priceXOF - b.priceXOF;
+      if (sortBy === 'price_desc') return b.priceXOF - a.priceXOF;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
 
   const storeReviews = reviews.filter((r) => r.storeId === store.id && r.isPublished);
   const computedRatingAvg =
     storeReviews.length > 0
       ? storeReviews.reduce((sum, r) => sum + r.rating, 0) / storeReviews.length
       : store.metrics.ratingAvg;
+
+  const validatedSocials: Array<{ key: 'facebook' | 'instagram' | 'tiktok'; label: string; url: string }> = [
+    { key: 'tiktok' as const, label: 'TikTok', raw: store.socialLinks?.tiktok || '' },
+    { key: 'instagram' as const, label: 'Instagram', raw: store.socialLinks?.instagram || '' },
+    { key: 'facebook' as const, label: 'Facebook', raw: store.socialLinks?.facebook || '' }
+  ]
+    .map((item) => {
+      const safe = item.raw ? validateSafeSocialUrl(item.key, item.raw) : '';
+      return safe ? { key: item.key, label: item.label, url: safe } : null;
+    })
+    .filter((item): item is { key: 'facebook' | 'instagram' | 'tiktok'; label: string; url: string } => Boolean(item));
+
+  const handleShareStore = async () => {
+    const shareUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/boutique/${encodeURIComponent(store.slug)}`
+        : `https://ministore-togo.ai.studio/boutique/${encodeURIComponent(store.slug)}`;
+    const shareTitle = `${store.name} — Boutique en ligne sur MINISTORE Togo`;
+    const shareText = `Découvrez le catalogue de ${store.name} (${store.city}) et commandez directement sur WhatsApp.`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+        return;
+      } catch {
+        // User cancelled or Web Share unavailable; fall back to clipboard copy
+      }
+    }
+
+    try {
+      await navigator.clipboard?.writeText(shareUrl);
+      setCopiedStoreLink(true);
+      showToast('Lien de la boutique copié ! Partagez-le sur WhatsApp ou TikTok.');
+      window.setTimeout(() => setCopiedStoreLink(false), 2500);
+    } catch {
+      showToast('Impossible de copier le lien sur cet appareil.');
+    }
+  };
 
   const handleContactWhatsApp = () => {
     if (!store.whatsappNumber) return;
@@ -219,11 +282,59 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                   <span>{computedRatingAvg.toFixed(1)}</span>
                   <span className="text-stone-400">({storeReviews.length} avis)</span>
                 </div>
+                {(() => {
+                  const openStatus = resolveStoreOpenStatus(store.businessHours, Date.now() + serverNowOffsetMs);
+                  if (!openStatus.hasSchedule) return null;
+                  return (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold ${
+                          openStatus.isOpen ? 'text-[#0F5132]' : 'text-rose-700'
+                        }`}
+                        title={openStatus.scheduleSummary}
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{openStatus.badgeLabel}</span>
+                        <span className="font-normal text-stone-500">({openStatus.detailLabel})</span>
+                      </span>
+                    </>
+                  );
+                })()}
+                {Boolean(store.freeDeliveryThresholdXOF && store.freeDeliveryThresholdXOF > 0) && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#0F5132] tabular-nums">
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>Livraison offerte dès {formatXOF(store.freeDeliveryThresholdXOF || 0)}</span>
+                    </span>
+                  </>
+                )}
               </div>
 
               <p className="text-xs text-stone-600 max-w-xl line-clamp-2">
                 {store.description}
               </p>
+
+              {/* Validated public social links for merchant credibility */}
+              {validatedSocials.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2.5 text-xs">
+                  {validatedSocials.map((social, idx) => (
+                    <React.Fragment key={social.key}>
+                      {idx > 0 && <span aria-hidden="true" className="text-stone-300">·</span>}
+                      <a
+                        href={social.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-stone-700 hover:text-[#0F5132] hover:underline transition-colors"
+                      >
+                        <span>{social.label}</span>
+                        <ExternalLink className="w-3 h-3 text-stone-400" />
+                      </a>
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -231,28 +342,41 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {store.whatsappNumber && (
               <button
+                type="button"
                 onClick={handleContactWhatsApp}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors flex items-center gap-2"
+                className="min-h-[40px] px-4 py-2 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>WhatsApp</span>
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={handleShareStore}
+              className="min-h-[40px] px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-[#0F5132] border border-emerald-200/80 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+              title="Partager le lien de la boutique"
+            >
+              {copiedStoreLink ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+              <span>{copiedStoreLink ? 'Copié' : 'Partager'}</span>
+            </button>
+
             {store.callNumber && (
               <button
+                type="button"
                 onClick={handleCall}
-                className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+                className="min-h-[40px] px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 title="Appeler le commerçant"
               >
-                <Phone className="w-4 h-4 text-slate-600" />
+                <Phone className="w-4 h-4 text-stone-600" />
                 <span className="hidden sm:inline">Appeler</span>
               </button>
             )}
 
             <button
+              type="button"
               onClick={() => setIsQRModalOpen(true)}
-              className="px-3.5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
               title="Afficher le QR Code de la boutique"
             >
               <QrCode className="w-4 h-4 text-[#0F5132]" />
@@ -287,46 +411,96 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
 
       {/* Main Catalog Section */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        {/* Search & Categories Bar */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 mb-6">
-          {/* Category Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            <button
-              onClick={() => setSelectedCategory('all')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
-                selectedCategory === 'all'
-                  ? 'bg-[#0F5132] text-white shadow-xs'
-                  : 'bg-white text-stone-700 border border-stone-200 hover:bg-[#F7F2E8]'
-              }`}
-            >
-              Tout le catalogue ({storeProducts.length})
-            </button>
-            {categories.map((cat) => (
+        {/* Search, Categories, Stock Filter & Sort Bar */}
+        <div className="space-y-3 mb-6">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            {/* Category Tabs */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
               <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
-                  selectedCategory === cat
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  selectedCategory === 'all'
                     ? 'bg-[#0F5132] text-white shadow-xs'
                     : 'bg-white text-stone-700 border border-stone-200 hover:bg-[#F7F2E8]'
                 }`}
               >
-                {cat}
+                Tout le catalogue ({storeProducts.length})
               </button>
-            ))}
+              {categories.map((cat) => (
+                <button
+                  type="button"
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    selectedCategory === cat
+                      ? 'bg-[#0F5132] text-white shadow-xs'
+                      : 'bg-white text-stone-700 border border-stone-200 hover:bg-[#F7F2E8]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {/* Search, In-stock toggle & Sort */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+              <div className="relative flex-1 min-w-[180px] sm:w-56">
+                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Rechercher un article..."
+                  className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-xs bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0F5132]/30 focus:border-[#0F5132] shadow-2xs"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setOnlyInStock((prev) => !prev)}
+                aria-pressed={onlyInStock}
+                className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-xl border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  onlyInStock
+                    ? 'bg-emerald-50 border-[#0F5132] text-[#0F5132]'
+                    : 'bg-white border-stone-200 text-stone-700 hover:bg-[#F7F2E8]'
+                }`}
+              >
+                En stock
+              </button>
+
+              <select
+                aria-label="Trier les articles"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'newest' | 'price_asc' | 'price_desc')}
+                className="min-h-[38px] px-3 py-1.5 text-xs font-medium bg-white border border-stone-200 rounded-xl text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#0F5132]/30 focus:border-[#0F5132] cursor-pointer"
+              >
+                <option value="newest">Nouveautés</option>
+                <option value="price_asc">Prix croissant</option>
+                <option value="price_desc">Prix décroissant</option>
+              </select>
+            </div>
           </div>
 
-          {/* Search Input */}
-          <div className="relative min-w-[240px]">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher un article..."
-              className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#0F5132] shadow-2xs"
-            />
-          </div>
+          {(searchQuery.trim() || selectedCategory !== 'all' || onlyInStock) && (
+            <div className="flex items-center justify-between text-xs text-stone-500">
+              <span>
+                <strong className="text-stone-800 tabular-nums">{filteredProducts.length}</strong>{' '}
+                article{filteredProducts.length > 1 ? 's' : ''} affiché{filteredProducts.length > 1 ? 's' : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                  setOnlyInStock(false);
+                }}
+                className="text-[#0F5132] font-semibold hover:underline cursor-pointer"
+              >
+                Réinitialiser
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Product Grid (2 columns on mobile Android, 4 on desktop) */}
@@ -336,12 +510,14 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
           <div className="bg-white rounded-xl border border-stone-200 p-12 text-center">
             <p className="text-sm font-semibold text-stone-800 mb-1">Aucun produit trouvé</p>
             <p className="text-xs text-stone-500 mb-4">
-              Aucun article ne correspond à votre recherche ou catégorie dans cette boutique.
+              Aucun article ne correspond à votre recherche ou vos filtres dans cette boutique.
             </p>
             <button
+              type="button"
               onClick={() => {
                 setSearchQuery('');
                 setSelectedCategory('all');
+                setOnlyInStock(false);
               }}
               className="px-4 py-2 text-xs font-semibold text-[#0F5132] bg-emerald-50 rounded-xl hover:bg-emerald-100 cursor-pointer"
             >
@@ -427,15 +603,40 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
         )}
       </div>
 
-      {/* MINISTORE Togo Platform Badge */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-4 text-center">
-        <button
-          onClick={() => navigateTo({ type: 'home' })}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-[#F7F2E8] border border-stone-200 text-stone-700 text-xs font-medium shadow-2xs hover:shadow-xs transition-all group cursor-pointer"
-        >
-          <img src={MINISTORE_LOGO_URL} alt="MINISTORE Togo" className="w-5 h-5 object-contain rounded group-hover:scale-105 transition-transform" />
-          <span>Boutique certifiée propulsée par <strong className="text-[#0F5132]">MINISTORE Togo</strong></span>
-        </button>
+      {/* Viral Merchant Acquisition CTA */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-4">
+        <div className="bg-white rounded-2xl border border-stone-200/90 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-center gap-3.5">
+            <img
+              src={MINISTORE_LOGO_URL}
+              alt="MINISTORE Togo"
+              className="w-11 h-11 object-contain rounded-xl bg-[#FDF4DE] p-1 border border-stone-200 shrink-0"
+            />
+            <div>
+              <p className="text-sm font-bold text-stone-900">
+                Vous vendez aussi au Togo ? Créez votre boutique gratuite
+              </p>
+              <p className="text-xs text-stone-600 mt-0.5">
+                Boutique propulsée par <strong className="text-[#0F5132]">MINISTORE Togo</strong> · 0 % de commission · commandes sur WhatsApp.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isMerchant) {
+                navigateTo({ type: 'merchant_dashboard' });
+              } else {
+                openAuthModal('register', 'merchant');
+              }
+            }}
+            className="min-h-[42px] px-4 py-2 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <span>{isMerchant ? 'Ouvrir mon espace' : 'Lancer ma boutique'}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       {/* QR Code Modal */}

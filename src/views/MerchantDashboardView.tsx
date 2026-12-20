@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
+  BellRing,
   Check,
   Clock,
   Copy,
@@ -13,23 +15,35 @@ import {
   Package,
   Plus,
   Power,
+  Printer,
   QrCode,
   Settings,
   ShieldCheck,
   Star,
   Store as StoreIcon,
+  Tag,
   Trash2,
   Truck,
   Upload,
+  Volume2,
+  VolumeX,
   X,
   Zap
 } from 'lucide-react';
 import { AuthorizedReceiptImage } from '../components/AuthorizedReceiptImage';
 import { LearnMinistoreSection, type TutorialOpenRequest } from '../components/LearnMinistoreSection';
+import { MerchantAnalyticsPanel } from '../components/MerchantAnalyticsPanel';
 import { MerchantFaq } from '../components/MerchantFaq';
 import { MerchantSeoDiagnostic } from '../components/MerchantSeoDiagnostic';
+import { OrderReceiptModal } from '../components/OrderReceiptModal';
 import { QRModal } from '../components/QRModal';
 import { QuickStartGuide } from '../components/QuickStartGuide';
+import {
+  DAY_SHORT_LABELS,
+  DEFAULT_BUSINESS_HOURS,
+  normalizePromoCode,
+  PROMO_CODE_REGEX
+} from '../lib/businessHours';
 import type { MerchantFaqActionId, MerchantFaqCategory } from '../config/merchantFaq';
 import type { TutorialActionId, TutorialId } from '../config/merchantTutorials';
 import type { QuickStartActionId } from '../config/quickStartSteps';
@@ -43,7 +57,12 @@ import {
 } from '../config/paymentConfig';
 import { getPlanAmountXOF, SUBSCRIPTION_PLANS } from '../config/pricingPlans';
 import { resolveEffectiveSubscription } from '../lib/subscriptionUtils';
-import { isUrlLikeStoreSlug, sanitizeStoreSlug, slugifyStoreName } from '../lib/storePayload';
+import {
+  isUrlLikeStoreSlug,
+  sanitizeStoreSlug,
+  sanitizeStoreSocialLinks,
+  slugifyStoreName
+} from '../lib/storePayload';
 import { isValidPublicImageUrl } from '../lib/urlValidation';
 import {
   uploadPrivateReceiptToCloudinary,
@@ -61,13 +80,17 @@ import {
 } from '../lib/togoData';
 import {
   DeliveryZone,
+  Order,
   OrderStatus,
   PaymentProvider,
   Product,
   ProductImage,
   ProductOption,
   ProductVariant,
-  StoreSector
+  StoreBusinessHours,
+  StorePromoCode,
+  StoreSector,
+  StoreSocialLinks
 } from '../types';
 
 type MerchantDashboardTab = 'overview' | 'products' | 'orders' | 'subscription' | 'settings' | 'faq';
@@ -105,7 +128,12 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
     updateOrderStatus,
     submitPaymentProof,
     navigateTo,
-    showToast
+    showToast,
+    orderAlertPrefs,
+    browserNotificationPermission,
+    setOrderSoundEnabled,
+    toggleBrowserOrderAlerts,
+    testOrderAlert
   } = useStore();
 
   const [activeTab, setActiveTab] = useState<MerchantDashboardTab>(initialTab);
@@ -187,6 +215,7 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
   const [rejectionReason, setRejectionReason] = useState('');
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
 
   // Subscription Payment Form
   const [subPlan, setSubPlan] = useState<'starter' | 'business'>('starter');
@@ -212,6 +241,9 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
   const [settingCall, setSettingCall] = useState('');
   const [settingFlooz, setSettingFlooz] = useState('');
   const [settingMixx, setSettingMixx] = useState('');
+  const [settingFacebook, setSettingFacebook] = useState('');
+  const [settingInstagram, setSettingInstagram] = useState('');
+  const [settingTiktok, setSettingTiktok] = useState('');
   const [settingPickupEnabled, setSettingPickupEnabled] = useState(true);
   const [settingPickupAddress, setSettingPickupAddress] = useState('');
   const [settingHomeDeliveryEnabled, setSettingHomeDeliveryEnabled] = useState(true);
@@ -219,6 +251,13 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
   const [newZoneName, setNewZoneName] = useState('');
   const [newZoneFee, setNewZoneFee] = useState<number>(1000);
   const [newZoneTime, setNewZoneTime] = useState('2h à 4h');
+  const [settingBusinessHours, setSettingBusinessHours] = useState<StoreBusinessHours>(DEFAULT_BUSINESS_HOURS);
+  const [settingFreeDeliveryThreshold, setSettingFreeDeliveryThreshold] = useState<number>(0);
+  const [settingPromoCodes, setSettingPromoCodes] = useState<StorePromoCode[]>([]);
+  const [newPromoCode, setNewPromoCode] = useState('');
+  const [newPromoType, setNewPromoType] = useState<'percent' | 'fixed'>('percent');
+  const [newPromoValue, setNewPromoValue] = useState<number>(10);
+  const [newPromoMinOrder, setNewPromoMinOrder] = useState<number>(0);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -272,10 +311,25 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
     setSettingCall(store.callNumber || '');
     setSettingFlooz(store.floozNumber || '');
     setSettingMixx(store.mixxNumber || '');
+    setSettingFacebook(store.socialLinks?.facebook || '');
+    setSettingInstagram(store.socialLinks?.instagram || '');
+    setSettingTiktok(store.socialLinks?.tiktok || '');
     setSettingPickupEnabled(store.deliverySettings?.pickupEnabled !== false);
     setSettingPickupAddress(store.deliverySettings?.pickupAddress || '');
     setSettingHomeDeliveryEnabled(store.deliverySettings?.homeDeliveryEnabled !== false);
     setSettingZones(store.deliverySettings?.zones ? [...store.deliverySettings.zones] : []);
+    setSettingBusinessHours(
+      store.businessHours
+        ? {
+            enabled: Boolean(store.businessHours.enabled),
+            openTime: store.businessHours.openTime || '08:30',
+            closeTime: store.businessHours.closeTime || '19:00',
+            days: store.businessHours.days?.length ? [...store.businessHours.days] : [1, 2, 3, 4, 5, 6]
+          }
+        : DEFAULT_BUSINESS_HOURS
+    );
+    setSettingFreeDeliveryThreshold(Number(store.freeDeliveryThresholdXOF || 0));
+    setSettingPromoCodes(store.promoCodes ? [...store.promoCodes] : []);
     setSettingsError(null);
   }, [store?.id, store?.updatedAt]);
 
@@ -953,6 +1007,34 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
     setIsProductModalOpen(true);
   };
 
+  // Clone an existing product into a fresh draft modal for fast catalog entry
+  const handleDuplicateProduct = (prod: Product) => {
+    setEditingProduct(null);
+    setProdTitle(`${prod.title} (copie)`.slice(0, 150));
+    setProdCategory(prod.category);
+    setProdDesc(prod.description);
+    setProdPrice(prod.priceXOF);
+    setProdComparePrice(prod.compareAtPriceXOF || 0);
+    setProdStock(Math.max(1, prod.stockQuantity));
+    const clonedImages =
+      prod.images && prod.images.length > 0
+        ? prod.images
+            .slice(0, effectiveSub.maxImagesPerProduct)
+            .map((img, idx) => ({ id: `img_clone_${Date.now()}_${idx}`, url: img.url, isMain: idx === 0 }))
+        : [{ id: `img_clone_${Date.now()}`, url: DEFAULT_PRODUCT_IMAGE_URL, isMain: true }];
+    setProdImages(clonedImages);
+    setNewProdImageUrl('');
+    setProdIsPublished(false);
+    setProdHasVariants(prod.hasVariants);
+    if (prod.options && prod.options.length > 0) {
+      setProdOptionName(prod.options[0].name);
+      setProdOptionValues(prod.options[0].values.join(', '));
+    }
+    setProductError(null);
+    setIsProductModalOpen(true);
+    showToast('Produit dupliqué en brouillon — ajustez puis enregistrez.');
+  };
+
   // Save product handler (preserves existing variant IDs & reserved stock on edit)
   const handleSaveProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1205,6 +1287,20 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
       return;
     }
 
+    let cleanSocialLinks: StoreSocialLinks = {};
+    try {
+      cleanSocialLinks = sanitizeStoreSocialLinks({
+        facebook: settingFacebook,
+        instagram: settingInstagram,
+        tiktok: settingTiktok
+      });
+    } catch (socialErr) {
+      setSettingsError(
+        socialErr instanceof Error ? socialErr.message : 'Lien réseau social invalide.'
+      );
+      return;
+    }
+
     setSavingSettings(true);
     try {
       await saveStore({
@@ -1223,6 +1319,10 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
         callNumber: cleanCall,
         floozNumber: cleanFlooz,
         mixxNumber: cleanMixx,
+        socialLinks: cleanSocialLinks,
+        businessHours: settingBusinessHours,
+        freeDeliveryThresholdXOF: Math.max(0, Math.round(settingFreeDeliveryThreshold || 0)),
+        promoCodes: settingPromoCodes,
         deliverySettings: {
           pickupEnabled: settingPickupEnabled,
           pickupAddress: settingPickupAddress.trim() || 'Retrait en boutique',
@@ -1607,6 +1707,9 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
               </div>
             </div>
 
+            {/* Visual Sales Analytics (7/30 days chart & top products) */}
+            <MerchantAnalyticsPanel orders={storeOrders} />
+
             {/* Banner: Pending Orders Alert */}
             {pendingOrdersCount > 0 && (
               <div className="p-4 bg-[#FDF4DE] border border-amber-200 rounded-xl flex items-center justify-between gap-4">
@@ -1846,18 +1949,31 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                           <button
+                            type="button"
+                            onClick={() => handleDuplicateProduct(p)}
+                            className="p-2 text-slate-600 hover:text-[#0F5132] hover:bg-[#E9F5EE] rounded-lg transition-colors cursor-pointer"
+                            title="Dupliquer ce produit"
+                            aria-label={`Dupliquer ${p.title}`}
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleOpenEditProduct(p)}
-                            className="p-2 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            className="p-2 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                             title="Modifier"
+                            aria-label={`Modifier ${p.title}`}
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => setDeletingProduct(p)}
-                            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                             title="Supprimer"
+                            aria-label={`Supprimer ${p.title}`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1924,6 +2040,81 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
                   {effectiveSub.csvExportEnabled ? 'Exporter CSV (Excel)' : 'Export CSV (Business Pro)'}
                 </span>
               </button>
+            </div>
+
+            {/* Real-time new order alerts bar */}
+            <div className="px-4 py-3 bg-white border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                {orderAlertPrefs.browserEnabled ? (
+                  <BellRing className="w-4 h-4 text-[#0F5132] shrink-0 mt-0.5" />
+                ) : (
+                  <Bell className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900">
+                    Alertes temps réel de nouvelle commande
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {browserNotificationPermission === 'denied'
+                      ? 'Notifications bloquées par le navigateur — autorisez-les dans les réglages du site pour être averti en arrière-plan.'
+                      : browserNotificationPermission === 'unsupported'
+                      ? 'Bandeau visuel et alerte sonore actifs lorsque ce tableau de bord est ouvert.'
+                      : 'Soyez averti instantanément par bandeau, son et notification PWA dès qu’un client commande.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setOrderSoundEnabled(!orderAlertPrefs.soundEnabled)}
+                  aria-pressed={orderAlertPrefs.soundEnabled}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    orderAlertPrefs.soundEnabled
+                      ? 'bg-[#E9F5EE] border-[#0F5132]/30 text-[#0F5132]'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {orderAlertPrefs.soundEnabled ? (
+                    <Volume2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5" />
+                  )}
+                  <span>{orderAlertPrefs.soundEnabled ? 'Son actif' : 'Son coupé'}</span>
+                </button>
+
+                {browserNotificationPermission !== 'unsupported' && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleBrowserOrderAlerts()}
+                    aria-pressed={orderAlertPrefs.browserEnabled && browserNotificationPermission === 'granted'}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      orderAlertPrefs.browserEnabled && browserNotificationPermission === 'granted'
+                        ? 'bg-[#E9F5EE] border-[#0F5132]/30 text-[#0F5132]'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {orderAlertPrefs.browserEnabled && browserNotificationPermission === 'granted' ? (
+                      <BellRing className="w-3.5 h-3.5" />
+                    ) : (
+                      <Bell className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {orderAlertPrefs.browserEnabled && browserNotificationPermission === 'granted'
+                        ? 'Notifs PWA actives'
+                        : 'Activer notifs PWA'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={testOrderAlert}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                >
+                  Tester
+                </button>
+              </div>
             </div>
 
             {filteredOrders.length === 0 ? (
@@ -2052,11 +2243,21 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
                             <button
                               disabled={isBusy}
                               onClick={() => setCancellingOrderId(ord.id)}
-                              className="px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 disabled:opacity-60 rounded-lg"
+                              className="px-2.5 py-1.5 text-xs text-rose-600 hover:bg-rose-50 disabled:opacity-60 rounded-lg cursor-pointer"
                             >
                               Annuler
                             </button>
                           )}
+
+                          <button
+                            type="button"
+                            onClick={() => setReceiptOrder(ord)}
+                            className="px-2.5 py-1.5 text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-lg flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                            title="Ouvrir le reçu / bon de commande imprimable (PDF)"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Reçu / PDF</span>
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -2542,6 +2743,32 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
                 setSettingDesc(desc);
                 setPendingScrollAnchor('settings-identity');
               }}
+              onSaveSocialLinks={async (links) => {
+                const sanitizedLinks = sanitizeStoreSocialLinks(links);
+                await saveStore({
+                  id: store.id,
+                  ownerId: store.ownerId,
+                  slug: store.slug,
+                  name: store.name,
+                  description: store.description,
+                  sector: store.sector,
+                  city: store.city,
+                  neighborhood: store.neighborhood,
+                  addressDetails: store.addressDetails,
+                  logoUrl: store.logoUrl,
+                  bannerUrl: store.bannerUrl,
+                  whatsappNumber: store.whatsappNumber,
+                  callNumber: store.callNumber,
+                  floozNumber: store.floozNumber,
+                  mixxNumber: store.mixxNumber,
+                  socialLinks: sanitizedLinks,
+                  deliverySettings: store.deliverySettings,
+                  isActive: store.isActive
+                });
+                setSettingFacebook(sanitizedLinks.facebook || '');
+                setSettingInstagram(sanitizedLinks.instagram || '');
+                setSettingTiktok(sanitizedLinks.tiktok || '');
+              }}
               onNotify={showToast}
             />
             <form onSubmit={handleSaveSettingsSubmit} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
@@ -2765,6 +2992,56 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
               </div>
             </div>
 
+            {/* Social Networks (Optional, publicly visible on storefront) */}
+            <div id="settings-socials" className="space-y-4 pt-4 border-t border-slate-100 scroll-mt-6">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Réseaux sociaux (optionnel)
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Affichés en icônes cliquables sur votre vitrine publique (adresses HTTPS complètes).
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Page Facebook
+                  </label>
+                  <input
+                    type="url"
+                    value={settingFacebook}
+                    onChange={(e) => setSettingFacebook(e.target.value)}
+                    placeholder="https://www.facebook.com/maboutique"
+                    className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Compte Instagram
+                  </label>
+                  <input
+                    type="url"
+                    value={settingInstagram}
+                    onChange={(e) => setSettingInstagram(e.target.value)}
+                    placeholder="https://www.instagram.com/maboutique"
+                    className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Compte TikTok
+                  </label>
+                  <input
+                    type="url"
+                    value={settingTiktok}
+                    onChange={(e) => setSettingTiktok(e.target.value)}
+                    placeholder="https://www.tiktok.com/@maboutique"
+                    className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Delivery & Pickup */}
             <div id="settings-delivery" className="space-y-4 pt-4 border-t border-slate-100 scroll-mt-6">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Livraison Togo & Retrait Boutique</h4>
@@ -2872,6 +3149,257 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Business Hours (Ouvert / Fermé badge) */}
+            <div id="settings-hours" className="space-y-4 pt-4 border-t border-slate-100 scroll-mt-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Horaires d’ouverture (heure de Lomé)
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Affiche automatiquement un indicateur Ouvert / Fermé sur votre vitrine publique.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={settingBusinessHours.enabled}
+                    onChange={(e) =>
+                      setSettingBusinessHours((prev) => ({ ...prev, enabled: e.target.checked }))
+                    }
+                    className="w-4 h-4 text-[#0F5132] rounded"
+                  />
+                  <span>Activer</span>
+                </label>
+              </div>
+
+              {settingBusinessHours.enabled && (
+                <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {DAY_SHORT_LABELS.map(({ day, label }) => {
+                      const active = settingBusinessHours.days.includes(day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          onClick={() =>
+                            setSettingBusinessHours((prev) => {
+                              const exists = prev.days.includes(day);
+                              if (exists && prev.days.length <= 1) return prev;
+                              return {
+                                ...prev,
+                                days: exists
+                                  ? prev.days.filter((d) => d !== day)
+                                  : [...prev.days, day]
+                              };
+                            })
+                          }
+                          className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#0F5132] text-white border-[#0F5132]'
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 max-w-xs">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">Ouverture</label>
+                      <input
+                        type="time"
+                        value={settingBusinessHours.openTime}
+                        onChange={(e) =>
+                          setSettingBusinessHours((prev) => ({ ...prev, openTime: e.target.value }))
+                        }
+                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">Fermeture</label>
+                      <input
+                        type="time"
+                        value={settingBusinessHours.closeTime}
+                        onChange={(e) =>
+                          setSettingBusinessHours((prev) => ({ ...prev, closeTime: e.target.value }))
+                        }
+                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Free Delivery Threshold & Promo Codes */}
+            <div id="settings-promos" className="space-y-4 pt-4 border-t border-slate-100 scroll-mt-6">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Promotions & livraison offerte
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Idéal pour convertir vos clients pendant vos lives TikTok et statuts WhatsApp.
+                </p>
+              </div>
+
+              <div className="max-w-sm">
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                  Livraison gratuite dès un montant d’achat (FCFA — 0 pour désactiver)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={settingFreeDeliveryThreshold}
+                  onChange={(e) => setSettingFreeDeliveryThreshold(Math.max(0, Number(e.target.value) || 0))}
+                  placeholder="Ex: 25000"
+                  className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg font-mono tabular-nums"
+                />
+              </div>
+
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-[#0F5132]" />
+                  <span>Codes promo actifs ({settingPromoCodes.length}/15)</span>
+                </span>
+
+                {settingPromoCodes.length > 0 && (
+                  <div className="space-y-2">
+                    {settingPromoCodes.map((promo) => (
+                      <div
+                        key={promo.code}
+                        className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-white border border-slate-200 rounded-lg text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                          <span className="font-mono font-bold text-slate-900">{promo.code}</span>
+                          <span aria-hidden="true" className="text-stone-300">·</span>
+                          <span className="text-[#0F5132] font-semibold">
+                            {promo.discountType === 'percent'
+                              ? `-${promo.discountValue}%`
+                              : `-${formatXOF(promo.discountValue)}`}
+                          </span>
+                          {promo.minOrderXOF && promo.minOrderXOF > 0 && (
+                            <>
+                              <span aria-hidden="true" className="text-stone-300">·</span>
+                              <span className="text-slate-500">
+                                dès {formatXOF(promo.minOrderXOF)}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSettingPromoCodes((prev) =>
+                                prev.map((p) =>
+                                  p.code === promo.code ? { ...p, isActive: !p.isActive } : p
+                                )
+                              )
+                            }
+                            className={`text-[11px] font-semibold px-2 py-1 rounded cursor-pointer ${
+                              promo.isActive
+                                ? 'bg-[#E9F5EE] text-[#0F5132]'
+                                : 'bg-stone-100 text-stone-500'
+                            }`}
+                          >
+                            {promo.isActive ? 'Actif' : 'Pause'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSettingPromoCodes((prev) => prev.filter((p) => p.code !== promo.code))
+                            }
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
+                            aria-label={`Supprimer ${promo.code}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={newPromoCode}
+                    onChange={(e) => setNewPromoCode(normalizePromoCode(e.target.value))}
+                    placeholder="CODE (ex: LOME10)"
+                    className="sm:col-span-3 text-xs p-2 bg-white border border-slate-300 rounded-lg font-mono uppercase"
+                  />
+                  <select
+                    value={newPromoType}
+                    onChange={(e) => setNewPromoType(e.target.value as 'percent' | 'fixed')}
+                    className="sm:col-span-2 text-xs p-2 bg-white border border-slate-300 rounded-lg"
+                  >
+                    <option value="percent">% remise</option>
+                    <option value="fixed">FCFA fixe</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    max={newPromoType === 'percent' ? 90 : 5000000}
+                    value={newPromoValue}
+                    onChange={(e) => setNewPromoValue(Math.max(1, Number(e.target.value) || 0))}
+                    placeholder={newPromoType === 'percent' ? '10' : '2000'}
+                    className="sm:col-span-2 text-xs p-2 bg-white border border-slate-300 rounded-lg font-mono tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={newPromoMinOrder}
+                    onChange={(e) => setNewPromoMinOrder(Math.max(0, Number(e.target.value) || 0))}
+                    placeholder="Min. FCFA (opt.)"
+                    className="sm:col-span-3 text-xs p-2 bg-white border border-slate-300 rounded-lg font-mono tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const code = normalizePromoCode(newPromoCode);
+                      if (!PROMO_CODE_REGEX.test(code)) {
+                        showToast('Code promo invalide (3 à 20 lettres/chiffres, ex: LOME10).');
+                        return;
+                      }
+                      if (settingPromoCodes.some((p) => p.code === code)) {
+                        showToast(`Le code ${code} existe déjà.`);
+                        return;
+                      }
+                      if (settingPromoCodes.length >= 15) {
+                        showToast('Maximum 15 codes promo par boutique.');
+                        return;
+                      }
+                      const cleanVal =
+                        newPromoType === 'percent'
+                          ? Math.min(90, Math.max(1, Math.round(newPromoValue)))
+                          : Math.max(1, Math.round(newPromoValue));
+                      setSettingPromoCodes((prev) => [
+                        ...prev,
+                        {
+                          code,
+                          discountType: newPromoType,
+                          discountValue: cleanVal,
+                          ...(newPromoMinOrder > 0 ? { minOrderXOF: Math.round(newPromoMinOrder) } : {}),
+                          isActive: true
+                        }
+                      ]);
+                      setNewPromoCode('');
+                      setNewPromoMinOrder(0);
+                      showToast(`Code ${code} ajouté — cliquez sur Enregistrer les modifications.`);
+                    }}
+                    className="sm:col-span-2 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Ajouter</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
             {settingsError && (
@@ -3443,6 +3971,13 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
           </div>
         </div>
       )}
+
+      {/* Printable Order Receipt Modal */}
+      <OrderReceiptModal
+        order={receiptOrder}
+        store={store}
+        onClose={() => setReceiptOrder(null)}
+      />
 
       {/* QR Modal */}
       <QRModal

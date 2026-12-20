@@ -6,12 +6,18 @@ import {
   Plus,
   ShoppingBag,
   Store,
+  Tag,
   Trash2,
   Truck,
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
+import {
+  evaluatePromoCode,
+  isFreeDeliveryUnlocked,
+  normalizePromoCode
+} from '../lib/businessHours';
 import {
   DEFAULT_PRODUCT_IMAGE_URL,
   formatXOF,
@@ -45,6 +51,9 @@ export const CartDrawer: React.FC = () => {
   const [neighborhood, setNeighborhood] = useState<string>(LOME_NEIGHBORHOODS[0]);
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromoCode, setAppliedPromoCode] = useState('');
+  const [promoFeedback, setPromoFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -57,7 +66,7 @@ export const CartDrawer: React.FC = () => {
 
   useEffect(() => {
     clientRequestIdRef.current = `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-  }, [cartSignature, deliveryMode, selectedZoneId]);
+  }, [cartSignature, deliveryMode, selectedZoneId, appliedPromoCode]);
 
   const storeId = cart.length > 0 ? cart[0].product.storeId : undefined;
   const store = stores.find((s) => s.id === storeId);
@@ -98,9 +107,43 @@ export const CartDrawer: React.FC = () => {
   const homeDeliveryEnabled = store?.deliverySettings.homeDeliveryEnabled !== false;
   const pickupEnabled = store?.deliverySettings.pickupEnabled !== false;
 
+  // Promo & free-delivery threshold calculations (authoritatively re-checked on server)
+  const promoEval = evaluatePromoCode(store, cartTotalXOF, appliedPromoCode);
+  const activePromo = promoEval.appliedPromo;
+  const discountXOF = promoEval.discountXOF;
+  const discountedSubtotalXOF = Math.max(0, cartTotalXOF - discountXOF);
+  const freeDeliveryThreshold = Number(store?.freeDeliveryThresholdXOF || 0);
+  const freeDeliveryUnlocked =
+    deliveryMode === 'delivery' && isFreeDeliveryUnlocked(store, discountedSubtotalXOF);
+  const remainingForFreeDelivery =
+    deliveryMode === 'delivery' && freeDeliveryThreshold > 0 && !freeDeliveryUnlocked
+      ? Math.max(0, freeDeliveryThreshold - discountedSubtotalXOF)
+      : 0;
+
   // Delivery fee calculation (supports 0 XOF free zones properly via nullish coalescing)
-  const deliveryFee = deliveryMode === 'delivery' ? (selectedZone?.feeXOF ?? 1000) : 0;
-  const totalAmountXOF = cartTotalXOF + deliveryFee;
+  const baseDeliveryFee = deliveryMode === 'delivery' ? (selectedZone?.feeXOF ?? 1000) : 0;
+  const deliveryFee = freeDeliveryUnlocked ? 0 : baseDeliveryFee;
+  const totalAmountXOF = discountedSubtotalXOF + deliveryFee;
+
+  const hasActiveStorePromos = Boolean(store?.promoCodes?.some((p) => p.isActive));
+
+  const handleApplyPromo = () => {
+    const cleaned = normalizePromoCode(promoInput);
+    if (!cleaned) {
+      setAppliedPromoCode('');
+      setPromoFeedback(null);
+      return;
+    }
+    const result = evaluatePromoCode(store, cartTotalXOF, cleaned);
+    if (result.errorMessage || !result.appliedPromo) {
+      setAppliedPromoCode('');
+      setPromoFeedback(result.errorMessage || 'Code promo invalide.');
+      return;
+    }
+    setAppliedPromoCode(result.appliedPromo.code);
+    setPromoInput(result.appliedPromo.code);
+    setPromoFeedback(null);
+  };
 
   const handleCityChange = (nextCity: string) => {
     setCity(nextCity);
@@ -186,12 +229,17 @@ export const CartDrawer: React.FC = () => {
         deliveryZoneId: deliveryMode === 'delivery' ? selectedZone?.id : undefined,
         deliveryFeeXOF: deliveryFee,
         subtotalXOF: cartTotalXOF,
+        discountXOF,
+        promoCode: activePromo?.code,
         totalXOF: totalAmountXOF,
         source: launchWhatsApp ? 'whatsapp_direct' : 'web_internal',
         clientRequestId: clientRequestIdRef.current
       });
 
       clientRequestIdRef.current = `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      setAppliedPromoCode('');
+      setPromoInput('');
+      setPromoFeedback(null);
       setIsCartOpen(false);
 
       if (launchWhatsApp && store.whatsappNumber) {
@@ -552,15 +600,77 @@ export const CartDrawer: React.FC = () => {
         {/* Footer & Checkout Buttons */}
         {cart.length > 0 && (
           <div className="p-4 sm:p-5 border-t border-slate-200 bg-slate-50 space-y-3">
+              {/* Optional Promo Code input (shown if merchant has active promo codes) */}
+              {hasActiveStorePromos && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <Tag className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={promoInput}
+                        onChange={(e) => setPromoInput(normalizePromoCode(e.target.value))}
+                        placeholder="Code promo (ex: LOME10)"
+                        className="w-full pl-8 pr-2.5 py-2 text-xs font-mono uppercase bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#0F5132]"
+                      />
+                    </div>
+                    {activePromo ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedPromoCode('');
+                          setPromoInput('');
+                          setPromoFeedback(null);
+                        }}
+                        className="px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer whitespace-nowrap"
+                      >
+                        Retirer
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleApplyPromo}
+                        className="px-3 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer whitespace-nowrap"
+                      >
+                        Appliquer
+                      </button>
+                    )}
+                  </div>
+                  {promoFeedback && (
+                    <p className="text-[11px] text-rose-600 font-medium">{promoFeedback}</p>
+                  )}
+                  {activePromo && discountXOF > 0 && (
+                    <p className="text-[11px] text-[#0F5132] font-medium">
+                      Code {activePromo.code} appliqué (-{formatXOF(discountXOF)})
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Free delivery threshold hint */}
+              {deliveryMode === 'delivery' && freeDeliveryThreshold > 0 && (
+                <p className="text-[11px] font-medium text-[#0F5132] tabular-nums">
+                  {freeDeliveryUnlocked
+                    ? 'Livraison offerte débloquée sur cette commande.'
+                    : `Ajoutez ${formatXOF(remainingForFreeDelivery)} pour profiter de la livraison offerte.`}
+                </p>
+              )}
+
             {/* Totals */}
             <div className="space-y-1.5 text-xs text-slate-600">
               <div className="flex justify-between">
                 <span>Sous-total articles</span>
-                <span className="font-mono font-medium">{formatXOF(cartTotalXOF)}</span>
+                <span className="font-mono font-medium tabular-nums">{formatXOF(cartTotalXOF)}</span>
               </div>
+              {discountXOF > 0 && activePromo && (
+                <div className="flex justify-between text-[#0F5132] font-medium">
+                  <span>Remise promo ({activePromo.code})</span>
+                  <span className="font-mono tabular-nums">-{formatXOF(discountXOF)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Frais de réception</span>
-                <span className="font-mono font-medium">
+                <span className="font-mono font-medium tabular-nums">
                   {deliveryFee > 0 ? formatXOF(deliveryFee) : 'Gratuit'}
                 </span>
               </div>
