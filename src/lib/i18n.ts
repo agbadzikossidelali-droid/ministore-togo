@@ -508,6 +508,11 @@ export interface TranslationDictionary {
   offline: {
     reconnected: string;
     offline: string;
+    unstable: string;
+    cachedOrdersLabel: string;
+    lastSyncPrefix: string;
+    retryBtn: string;
+    checkingBtn: string;
   };
   orderAlert: {
     testTitle: string;
@@ -1176,7 +1181,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     offline: {
       reconnected: 'Connexion rétablie · Synchronisation cloud active.',
       offline:
-        'Mode hors ligne · Les boutiques déjà consultées restent accessibles, les nouvelles commandes requièrent une connexion.'
+        'Mode hors ligne · Les boutiques et commandes déjà consultées restent accessibles.',
+      unstable:
+        'Connexion instable · Affichage du cache local en attendant le réseau.',
+      cachedOrdersLabel: 'en cache',
+      lastSyncPrefix: 'Synchro :',
+      retryBtn: 'Réessayer',
+      checkingBtn: 'Vérification…'
     },
     orderAlert: {
       testTitle: 'Test d’alerte commande',
@@ -1836,7 +1847,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     offline: {
       reconnected: 'Internet gbugbɔ va · Dɔa le yiyim nyuie.',
       offline:
-        'Internet mele o · Asitsaƒe siwo nèkpɔ xoxo la gakpɔtɔ le eme, gake nudɔdɔ yeyewo hiã internet.'
+        'Internet mele o · Asitsaƒe kple nudɔdɔ siwo nèkpɔ xoxo la gakpɔtɔ le mɔ̃a me.',
+      unstable:
+        'Internet meli ke o · Míele nudɔdɔ siwo le mɔ̃a me la fiam.',
+      cachedOrdersLabel: 'le mɔ̃a me',
+      lastSyncPrefix: 'Dɔa wɔ:',
+      retryBtn: 'Gbugbɔe',
+      checkingBtn: 'Ele kpɔm…'
     },
     orderAlert: {
       testTitle: 'Nudɔdɔ dzesi dodokpɔ',

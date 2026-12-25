@@ -178,9 +178,21 @@ export const CategoryMegaMenu: React.FC<CategoryMegaMenuProps> = ({ isOpen, onCl
               <button
                 type="button"
                 onClick={() => {
+                  setMarketVerifiedOnly(false);
+                  navigateTo({ type: 'home', section: 'stores' });
+                  onClose();
+                }}
+                className="w-full px-3 py-2.5 rounded-lg text-left text-xs font-semibold text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"
+              >
+                <StoreIcon className="w-4 h-4 text-[#0F5132]" />
+                <span>{t.nav.stores}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setMarketVerifiedOnly(true);
                   setMarketSector('all');
-                  navigateTo({ type: 'home', section: 'market' });
+                  navigateTo({ type: 'home', section: 'stores' });
                   onClose();
                 }}
                 className="w-full px-3 py-2.5 rounded-lg text-left text-xs font-semibold text-stone-800 hover:bg-stone-50 flex items-center gap-2.5"

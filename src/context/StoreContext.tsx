@@ -32,6 +32,11 @@ import {
   type BrowserNotificationPermissionState,
   type OrderAlertPreferences
 } from '../lib/orderNotifications';
+import {
+  clearAllMerchantOrdersCaches,
+  loadMerchantOrdersCache,
+  saveMerchantOrdersCache
+} from '../lib/offlineOrdersCache';
 import { miniStoreEngine } from '../lib/storage';
 import {
   addReviewToFirestore,
@@ -71,7 +76,7 @@ import {
 import { useAuth } from './AuthContext';
 
 export type ActiveView =
-  | { type: 'home'; section?: 'market' | 'sell' | 'pricing' }
+  | { type: 'home'; section?: 'market' | 'stores' | 'sell' | 'pricing' }
   | { type: 'store_public'; slug: string; productId?: string }
   | { type: 'order_tracking'; orderCode: string }
   | { type: 'merchant_dashboard'; tab?: 'overview' | 'products' | 'orders' | 'subscription' | 'settings' | 'faq' }
@@ -82,6 +87,9 @@ export type ActiveView =
   | { type: 'data_deletion' };
 
 function getViewFromPath(pathname: string): ActiveView {
+  if (pathname === '/boutiques' || pathname === '/boutiques/') {
+    return { type: 'home', section: 'stores' };
+  }
   if (pathname === '/vendre' || pathname === '/vendre/') {
     return { type: 'home', section: 'sell' };
   }
@@ -137,7 +145,9 @@ function getPathFromView(view: ActiveView): string {
     case 'order_tracking':
       return view.orderCode ? `/suivi/${encodeURIComponent(view.orderCode)}` : '/suivi';
     case 'home':
-      return view.section === 'sell'
+      return view.section === 'stores'
+        ? '/boutiques'
+        : view.section === 'sell'
         ? '/vendre'
         : view.section === 'pricing'
         ? '/tarifs'
@@ -254,6 +264,12 @@ interface StoreContextType {
   isCategoryMenuOpen: boolean;
   setIsCategoryMenuOpen: (open: boolean) => void;
   resetMarketFilters: () => void;
+  // Connectivity & Offline Orders Cache
+  connectionStatus: 'online' | 'unstable' | 'offline';
+  isCheckingConnection: boolean;
+  ordersLastSyncedAtByStore: Record<string, string>;
+  ordersUsingCacheByStore: Record<string, boolean>;
+  checkConnectionNow: () => Promise<boolean>;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
@@ -275,6 +291,73 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [marketSearchMode, setMarketSearchMode] = useState<'products' | 'stores'>('products');
   const [marketVerifiedOnly, setMarketVerifiedOnly] = useState<boolean>(false);
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState<boolean>(false);
+
+  const [connectionStatus, setConnectionStatus] = useState<'online' | 'unstable' | 'offline'>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'online'
+  );
+  const [isCheckingConnection, setIsCheckingConnection] = useState<boolean>(false);
+  const [ordersLastSyncedAtByStore, setOrdersLastSyncedAtByStore] = useState<Record<string, string>>({});
+  const [ordersUsingCacheByStore, setOrdersUsingCacheByStore] = useState<Record<string, boolean>>({});
+  const [ordersSyncNonce, setOrdersSyncNonce] = useState<number>(0);
+  const previousAuthUidRef = useRef<string | undefined>(undefined);
+
+  // Clear private merchant orders cache on logout or account switch
+  useEffect(() => {
+    const currentUid = firebaseUser?.uid;
+    if (previousAuthUidRef.current && previousAuthUidRef.current !== currentUid) {
+      clearAllMerchantOrdersCaches();
+      setOrdersLastSyncedAtByStore({});
+      setOrdersUsingCacheByStore({});
+    }
+    previousAuthUidRef.current = currentUid;
+  }, [firebaseUser?.uid]);
+
+  // Listen to browser online/offline transitions
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOffline = () => setConnectionStatus('offline');
+    const handleOnline = () => {
+      setConnectionStatus('online');
+      setOrdersSyncNonce((n) => n + 1);
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
+  const checkConnectionNow = useCallback(async (): Promise<boolean> => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setConnectionStatus('offline');
+      return false;
+    }
+    setIsCheckingConnection(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch('/api/health', {
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      if (res.ok) {
+        setConnectionStatus('online');
+        setOrdersSyncNonce((n) => n + 1);
+        return true;
+      }
+      setConnectionStatus('unstable');
+      return false;
+    } catch {
+      setConnectionStatus(
+        typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'unstable'
+      );
+      return false;
+    } finally {
+      window.clearTimeout(timeoutId);
+      setIsCheckingConnection(false);
+    }
+  }, []);
 
   const resetMarketFilters = useCallback(() => {
     setMarketSector('all');
@@ -798,42 +881,100 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         );
       }
 
-      // Merchant / Admin: full order list ONLY for active store if authorized
+      // Merchant / Admin: full order list ONLY for active store if authorized (with offline cache fallback)
       if (!authLoading && activeMerchantStoreId && firebaseUser && canManageActiveMerchantStore) {
         const listenedStoreId = activeMerchantStoreId;
+        const ownerUid = firebaseUser.uid;
         hydratedOrderStoresRef.current.delete(listenedStoreId);
         seenOrderIdsByStoreRef.current.delete(listenedStoreId);
 
-        unsubscribers.push(
-          listenOrdersForStore(listenedStoreId, (cloudOrders) => {
+        // Immediately hydrate from local cache so merchant sees orders offline / on slow 2G/3G
+        const cachedSnapshot = loadMerchantOrdersCache(ownerUid, listenedStoreId);
+        if (cachedSnapshot && cachedSnapshot.orders.length > 0) {
+          setOrders((prev) => {
+            const others = prev.filter((o) => o.storeId !== listenedStoreId);
+            return [...cachedSnapshot.orders, ...others];
+          });
+          setOrdersUsingCacheByStore((prev) => ({ ...prev, [listenedStoreId]: true }));
+          if (cachedSnapshot.syncedAt) {
+            setOrdersLastSyncedAtByStore((prev) => ({
+              ...prev,
+              [listenedStoreId]: cachedSnapshot.syncedAt
+            }));
+          }
+          cachedSnapshot.orders.forEach((o) => {
             const seenSet = seenOrderIdsByStoreRef.current.get(listenedStoreId) ?? new Set<string>();
-            if (!hydratedOrderStoresRef.current.has(listenedStoreId)) {
-              cloudOrders.forEach((o) => seenSet.add(o.id));
-              seenOrderIdsByStoreRef.current.set(listenedStoreId, seenSet);
-              hydratedOrderStoresRef.current.add(listenedStoreId);
-            } else {
-              const newlyArrivedPending: Order[] = [];
-              for (const ord of cloudOrders) {
-                if (!seenSet.has(ord.id)) {
-                  seenSet.add(ord.id);
-                  if (ord.status === 'pending') {
-                    newlyArrivedPending.push(ord);
+            seenSet.add(o.id);
+            seenOrderIdsByStoreRef.current.set(listenedStoreId, seenSet);
+          });
+        }
+
+        unsubscribers.push(
+          listenOrdersForStore(
+            listenedStoreId,
+            (cloudOrders, meta) => {
+              const isFromCache = Boolean(meta?.fromCache);
+
+              // Never wipe non-empty local cache with an empty cache-only snapshot while offline
+              if (isFromCache && cloudOrders.length === 0 && cachedSnapshot && cachedSnapshot.orders.length > 0) {
+                setOrdersUsingCacheByStore((prev) => ({ ...prev, [listenedStoreId]: true }));
+                return;
+              }
+
+              const seenSet = seenOrderIdsByStoreRef.current.get(listenedStoreId) ?? new Set<string>();
+              if (!hydratedOrderStoresRef.current.has(listenedStoreId)) {
+                cloudOrders.forEach((o) => seenSet.add(o.id));
+                seenOrderIdsByStoreRef.current.set(listenedStoreId, seenSet);
+                hydratedOrderStoresRef.current.add(listenedStoreId);
+              } else {
+                const newlyArrivedPending: Order[] = [];
+                for (const ord of cloudOrders) {
+                  if (!seenSet.has(ord.id)) {
+                    seenSet.add(ord.id);
+                    if (ord.status === 'pending') {
+                      newlyArrivedPending.push(ord);
+                    }
                   }
                 }
+                seenOrderIdsByStoreRef.current.set(listenedStoreId, seenSet);
+                if (newlyArrivedPending.length > 0) {
+                  const storeName =
+                    rawStoresRef.current.find((s) => s.id === listenedStoreId)?.name || 'Votre boutique';
+                  triggerNewOrderAlert(newlyArrivedPending[0], storeName);
+                }
               }
-              seenOrderIdsByStoreRef.current.set(listenedStoreId, seenSet);
-              if (newlyArrivedPending.length > 0) {
-                const storeName =
-                  rawStoresRef.current.find((s) => s.id === listenedStoreId)?.name || 'Votre boutique';
-                triggerNewOrderAlert(newlyArrivedPending[0], storeName);
-              }
-            }
 
-            setOrders((prev) => {
-              const others = prev.filter((o) => o.storeId !== listenedStoreId);
-              return [...cloudOrders, ...others];
-            });
-          })
+              setOrders((prev) => {
+                const others = prev.filter((o) => o.storeId !== listenedStoreId);
+                return [...cloudOrders, ...others];
+              });
+
+              if (isFromCache) {
+                setOrdersUsingCacheByStore((prev) => ({ ...prev, [listenedStoreId]: true }));
+              } else {
+                const syncedAt = saveMerchantOrdersCache(ownerUid, listenedStoreId, cloudOrders);
+                setOrdersUsingCacheByStore((prev) => ({ ...prev, [listenedStoreId]: false }));
+                setOrdersLastSyncedAtByStore((prev) => ({ ...prev, [listenedStoreId]: syncedAt }));
+                if (typeof navigator === 'undefined' || navigator.onLine) {
+                  setConnectionStatus('online');
+                }
+              }
+            },
+            (err) => {
+              const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+              if (
+                msg.includes('offline') ||
+                msg.includes('network') ||
+                msg.includes('unavailable') ||
+                (typeof navigator !== 'undefined' && !navigator.onLine)
+              ) {
+                setConnectionStatus(
+                  typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'unstable'
+                );
+              }
+              setOrdersUsingCacheByStore((prev) => ({ ...prev, [listenedStoreId]: true }));
+            }
+          )
         );
       }
 
@@ -874,7 +1015,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     customerStoreIdsKey,
     isFirebaseConnected,
     firebaseUser?.uid,
-    isAdmin
+    isAdmin,
+    ordersSyncNonce
   ]);
 
   // Calibrage initial de l'horloge serveur UTC et synchronisation du flag runtime ENABLE_SUBSCRIPTION_PAYMENTS (fail-closed)
@@ -2052,7 +2194,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setMarketVerifiedOnly,
         isCategoryMenuOpen,
         setIsCategoryMenuOpen,
-        resetMarketFilters
+        resetMarketFilters,
+        connectionStatus,
+        isCheckingConnection,
+        ordersLastSyncedAtByStore,
+        ordersUsingCacheByStore,
+        checkConnectionNow
       }}
     >
       {children}

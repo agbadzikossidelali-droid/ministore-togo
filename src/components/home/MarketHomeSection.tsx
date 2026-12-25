@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   BadgeCheck,
   ShoppingBag,
   Star,
@@ -20,7 +21,8 @@ import {
 } from '../../lib/togoData';
 
 interface MarketHomeSectionProps {
-  onNavigateSection: (section: 'sell' | 'pricing') => void;
+  viewMode?: 'products' | 'stores';
+  onBackToMarket?: () => void;
 }
 
 type ProductSortOption = 'popular' | 'price_asc' | 'price_desc';
@@ -31,7 +33,10 @@ const normalizeText = (value: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-export const MarketHomeSection: React.FC<MarketHomeSectionProps> = () => {
+export const MarketHomeSection: React.FC<MarketHomeSectionProps> = ({
+  viewMode = 'products',
+  onBackToMarket
+}) => {
   const { t } = useLanguage();
   const {
     stores,
@@ -217,63 +222,222 @@ export const MarketHomeSection: React.FC<MarketHomeSectionProps> = () => {
   const visibleProducts = filteredProducts.slice(0, visibleProductCount);
   const hasMoreProducts = filteredProducts.length > visibleProductCount;
 
-  return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 pb-14 space-y-6">
-      {/* Active Filter Chips Bar (shown only when a filter/category is selected from ☰ or search) */}
-      {hasActiveFilter && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {marketSector !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setMarketSector('all')}
-              className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-[#0F5132] border border-emerald-200 rounded-full font-semibold cursor-pointer"
-            >
-              <span>{t.sectors[marketSector]}</span>
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-          {marketCity !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setMarketCity('all')}
-              className="inline-flex items-center gap-1.5 px-3 py-1 bg-stone-100 text-stone-800 border border-stone-200 rounded-full font-semibold cursor-pointer"
-            >
-              <span>{marketCity}</span>
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-          {marketVerifiedOnly && (
-            <button
-              type="button"
-              onClick={() => setMarketVerifiedOnly(false)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-[#0F5132] border border-emerald-200 rounded-full font-semibold cursor-pointer"
-            >
-              <BadgeCheck className="w-3.5 h-3.5" />
-              <span>{t.home.verifiedOnlyChip}</span>
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-          {marketSearchQuery.trim() && (
-            <button
-              type="button"
-              onClick={() => setMarketSearchQuery('')}
-              className="inline-flex items-center gap-1.5 px-3 py-1 bg-stone-100 text-stone-800 border border-stone-200 rounded-full font-semibold cursor-pointer"
-            >
-              <span>“{marketSearchQuery.trim()}”</span>
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+  const activeChips = hasActiveFilter ? (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {marketSector !== 'all' && (
+        <button
+          type="button"
+          onClick={() => setMarketSector('all')}
+          className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-[#0F5132] border border-emerald-200 rounded-full font-semibold cursor-pointer"
+        >
+          <span>{t.sectors[marketSector]}</span>
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {marketCity !== 'all' && (
+        <button
+          type="button"
+          onClick={() => setMarketCity('all')}
+          className="inline-flex items-center gap-1.5 px-3 py-1 bg-stone-100 text-stone-800 border border-stone-200 rounded-full font-semibold cursor-pointer"
+        >
+          <span>{marketCity}</span>
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {marketVerifiedOnly && (
+        <button
+          type="button"
+          onClick={() => setMarketVerifiedOnly(false)}
+          className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-[#0F5132] border border-emerald-200 rounded-full font-semibold cursor-pointer"
+        >
+          <BadgeCheck className="w-3.5 h-3.5" />
+          <span>{t.home.verifiedOnlyChip}</span>
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {marketSearchQuery.trim() && (
+        <button
+          type="button"
+          onClick={() => setMarketSearchQuery('')}
+          className="inline-flex items-center gap-1.5 px-3 py-1 bg-stone-100 text-stone-800 border border-stone-200 rounded-full font-semibold cursor-pointer"
+        >
+          <span>“{marketSearchQuery.trim()}”</span>
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={resetMarketFilters}
+        className="text-xs font-semibold text-[#0F5132] hover:underline ml-1 cursor-pointer"
+      >
+        {t.common.reset}
+      </button>
+    </div>
+  ) : null;
+
+  // DEDICATED STORES DIRECTORY PAGE (/boutiques)
+  if (viewMode === 'stores') {
+    return (
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-14 space-y-5">
+        {onBackToMarket && (
           <button
             type="button"
-            onClick={resetMarketFilters}
-            className="text-xs font-semibold text-[#0F5132] hover:underline ml-1 cursor-pointer"
+            onClick={onBackToMarket}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-stone-700 hover:text-[#0F5132] transition-colors cursor-pointer"
           >
-            {t.common.reset}
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>{t.home.backToMarketplace}</span>
           </button>
-        </div>
-      )}
+        )}
 
-      {/* DIRECTLY VISIBLE: ALL PRODUCTS FROM ALL STORES */}
+        {activeChips}
+
+        <section id="boutiques-togo" className="space-y-4">
+          <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-stone-200">
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-lg sm:text-2xl font-extrabold text-stone-900 tracking-tight">
+                {marketVerifiedOnly ? t.nav.verifiedStoresLink : t.home.storesHeading}
+              </h1>
+              <span className="text-xs font-mono tabular-nums text-stone-500">
+                ({filteredStores.length})
+              </span>
+            </div>
+          </div>
+
+          {isLoadingStores && publicStores.length === 0 ? (
+            <StoreCardGridSkeleton count={3} />
+          ) : filteredStores.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-3">
+              <StoreIcon className="w-8 h-8 text-stone-300 mx-auto" />
+              <p className="text-sm font-bold text-stone-900">
+                {marketSearchQuery.trim() || marketCity !== 'all'
+                  ? t.home.emptySearchTitle
+                  : t.home.emptySectorTitle}
+              </p>
+              <button
+                type="button"
+                onClick={resetMarketFilters}
+                className="min-h-[38px] px-4 py-2 bg-[#0F5132] text-white text-xs font-semibold rounded-xl cursor-pointer"
+              >
+                {t.home.seeAllStores}
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredStores.map((store) => {
+                const effectiveSub = resolveEffectiveSubscription(
+                  store.subscription,
+                  nowMs,
+                  store.createdAt
+                );
+                const isDemoStore = DEMO_SHOWCASE_STORE_IDS.has(store.id);
+                const statusNote = isDemoStore
+                  ? t.home.demoBadge
+                  : effectiveSub.plan === 'business'
+                  ? t.home.certifiedPro
+                  : effectiveSub.plan === 'starter'
+                  ? t.home.verified
+                  : t.sectors[store.sector];
+
+                return (
+                  <button
+                    key={store.id}
+                    type="button"
+                    onClick={() => navigateTo({ type: 'store_public', slug: store.slug })}
+                    className="group text-left bg-white rounded-2xl border border-stone-200/90 hover:border-[#0F5132]/50 transition-all duration-200 overflow-hidden cursor-pointer flex flex-col hover:-translate-y-0.5"
+                  >
+                    <div className="relative h-36 bg-stone-100 overflow-hidden">
+                      <img
+                        src={store.bannerUrl || DEFAULT_STORE_BANNER_URL}
+                        alt={store.name}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          if (!e.currentTarget.src.endsWith(DEFAULT_STORE_BANNER_URL)) {
+                            e.currentTarget.src = DEFAULT_STORE_BANNER_URL;
+                          }
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                      <div className="absolute bottom-2.5 left-3 right-3 text-white text-xs font-medium truncate">
+                        {store.city}
+                        {store.neighborhood ? ` · ${store.neighborhood}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="p-4 flex-1 flex flex-col w-full">
+                      <div className="flex items-center gap-2.5 mb-2">
+                        <img
+                          src={store.logoUrl || MINISTORE_LOGO_URL}
+                          alt={store.name}
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            if (!e.currentTarget.src.endsWith(MINISTORE_LOGO_URL)) {
+                              e.currentTarget.src = MINISTORE_LOGO_URL;
+                            }
+                          }}
+                          className="w-8 h-8 rounded-lg object-cover border border-stone-200 bg-[#FDF4DE] shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-bold text-stone-900 group-hover:text-[#0F5132] transition-colors truncate">
+                            {store.name}
+                          </h3>
+                          <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
+                            <span className="truncate">{statusNote}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-0.5 text-stone-700 font-medium tabular-nums shrink-0">
+                              <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                              {store.metrics.ratingAvg.toFixed(1)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-stone-600 line-clamp-2 leading-relaxed mb-3">
+                        {store.description}
+                      </p>
+
+                      <div className="mt-auto pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs">
+                        <span className="text-stone-500">{t.home.whatsappAvailable}</span>
+                        <span className="font-semibold text-[#0F5132] group-hover:translate-x-0.5 transition-transform">
+                          {t.common.visit} →
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {isLoadingMoreStores && (
+            <div className="mt-4">
+              <StoreCardGridSkeleton count={3} />
+            </div>
+          )}
+
+          {hasMoreStores && (
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={loadMoreStores}
+                disabled={isLoadingMoreStores}
+                className="min-h-[40px] px-5 py-2 bg-white hover:bg-stone-50 disabled:opacity-60 border border-stone-300 text-stone-800 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:cursor-wait"
+              >
+                {isLoadingMoreStores ? t.home.loadingMoreStores : t.home.loadMoreStores}
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  // MAIN HOMEPAGE (/): ONLY PRODUCTS FROM ALL STORES
+  return (
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 pb-14 space-y-5">
+      {activeChips}
+
       <section id="catalogue-produits" className="space-y-3.5 scroll-mt-28">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-200">
           <div className="flex items-baseline gap-2">
@@ -351,145 +515,6 @@ export const MarketHomeSection: React.FC<MarketHomeSectionProps> = () => {
               </div>
             )}
           </>
-        )}
-      </section>
-
-      {/* POPULAR STORES GRID BELOW */}
-      <section id="boutiques-togo" className="pt-4 space-y-3.5 scroll-mt-28">
-        <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-stone-200">
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-base sm:text-xl font-extrabold text-stone-900 tracking-tight">
-              {t.home.storesHeading}
-            </h2>
-            <span className="text-xs font-mono tabular-nums text-stone-500">
-              ({filteredStores.length})
-            </span>
-          </div>
-        </div>
-
-        {isLoadingStores && publicStores.length === 0 ? (
-          <StoreCardGridSkeleton count={3} />
-        ) : filteredStores.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center space-y-3">
-            <StoreIcon className="w-8 h-8 text-stone-300 mx-auto" />
-            <p className="text-sm font-bold text-stone-900">
-              {marketSearchQuery.trim() || marketCity !== 'all'
-                ? t.home.emptySearchTitle
-                : t.home.emptySectorTitle}
-            </p>
-            <button
-              type="button"
-              onClick={resetMarketFilters}
-              className="min-h-[38px] px-4 py-2 bg-[#0F5132] text-white text-xs font-semibold rounded-xl cursor-pointer"
-            >
-              {t.home.seeAllStores}
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredStores.map((store) => {
-              const effectiveSub = resolveEffectiveSubscription(
-                store.subscription,
-                nowMs,
-                store.createdAt
-              );
-              const isDemoStore = DEMO_SHOWCASE_STORE_IDS.has(store.id);
-              const statusNote = isDemoStore
-                ? t.home.demoBadge
-                : effectiveSub.plan === 'business'
-                ? t.home.certifiedPro
-                : effectiveSub.plan === 'starter'
-                ? t.home.verified
-                : t.sectors[store.sector];
-
-              return (
-                <button
-                  key={store.id}
-                  type="button"
-                  onClick={() => navigateTo({ type: 'store_public', slug: store.slug })}
-                  className="group text-left bg-white rounded-2xl border border-stone-200/90 hover:border-[#0F5132]/50 transition-all duration-200 overflow-hidden cursor-pointer flex flex-col hover:-translate-y-0.5"
-                >
-                  <div className="relative h-36 bg-stone-100 overflow-hidden">
-                    <img
-                      src={store.bannerUrl || DEFAULT_STORE_BANNER_URL}
-                      alt={store.name}
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        if (!e.currentTarget.src.endsWith(DEFAULT_STORE_BANNER_URL)) {
-                          e.currentTarget.src = DEFAULT_STORE_BANNER_URL;
-                        }
-                      }}
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
-                    <div className="absolute bottom-2.5 left-3 right-3 text-white text-xs font-medium truncate">
-                      {store.city}
-                      {store.neighborhood ? ` · ${store.neighborhood}` : ''}
-                    </div>
-                  </div>
-
-                  <div className="p-4 flex-1 flex flex-col w-full">
-                    <div className="flex items-center gap-2.5 mb-2">
-                      <img
-                        src={store.logoUrl || MINISTORE_LOGO_URL}
-                        alt={store.name}
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          if (!e.currentTarget.src.endsWith(MINISTORE_LOGO_URL)) {
-                            e.currentTarget.src = MINISTORE_LOGO_URL;
-                          }
-                        }}
-                        className="w-8 h-8 rounded-lg object-cover border border-stone-200 bg-[#FDF4DE] shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-sm font-bold text-stone-900 group-hover:text-[#0F5132] transition-colors truncate">
-                          {store.name}
-                        </h3>
-                        <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
-                          <span className="truncate">{statusNote}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-0.5 text-stone-700 font-medium tabular-nums shrink-0">
-                            <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                            {store.metrics.ratingAvg.toFixed(1)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-stone-600 line-clamp-2 leading-relaxed mb-3">
-                      {store.description}
-                    </p>
-
-                    <div className="mt-auto pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs">
-                      <span className="text-stone-500">{t.home.whatsappAvailable}</span>
-                      <span className="font-semibold text-[#0F5132] group-hover:translate-x-0.5 transition-transform">
-                        {t.common.visit} →
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {isLoadingMoreStores && (
-          <div className="mt-4">
-            <StoreCardGridSkeleton count={3} />
-          </div>
-        )}
-
-        {hasMoreStores && (
-          <div className="pt-2 text-center">
-            <button
-              type="button"
-              onClick={loadMoreStores}
-              disabled={isLoadingMoreStores}
-              className="min-h-[40px] px-5 py-2 bg-white hover:bg-stone-50 disabled:opacity-60 border border-stone-300 text-stone-800 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:cursor-wait"
-            >
-              {isLoadingMoreStores ? t.home.loadingMoreStores : t.home.loadMoreStores}
-            </button>
-          </div>
         )}
       </section>
     </div>

@@ -5,15 +5,17 @@ import { PricingHomeSection } from '../components/home/PricingHomeSection';
 import { useStore } from '../context/StoreContext';
 
 interface HomeViewProps {
-  initialSection?: 'market' | 'sell' | 'pricing';
+  initialSection?: 'market' | 'stores' | 'sell' | 'pricing';
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({ initialSection = 'market' }) => {
   const { navigateTo } = useStore();
-  const activeSection: 'market' | 'sell' | 'pricing' =
-    initialSection === 'sell' || initialSection === 'pricing' ? initialSection : 'market';
+  const activeSection: 'market' | 'stores' | 'sell' | 'pricing' =
+    initialSection === 'stores' || initialSection === 'sell' || initialSection === 'pricing'
+      ? initialSection
+      : 'market';
 
-  const handleNavigateSection = (section: 'market' | 'sell' | 'pricing') => {
+  const handleNavigateSection = (section: 'market' | 'stores' | 'sell' | 'pricing') => {
     if (section === activeSection) return;
     navigateTo({ type: 'home', section });
   };
@@ -30,8 +32,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ initialSection = 'market' })
           onBackToMarket={() => handleNavigateSection('market')}
           onGoToPricing={() => handleNavigateSection('pricing')}
         />
+      ) : activeSection === 'stores' ? (
+        <MarketHomeSection
+          viewMode="stores"
+          onBackToMarket={() => handleNavigateSection('market')}
+        />
       ) : (
-        <MarketHomeSection onNavigateSection={(section) => handleNavigateSection(section)} />
+        <MarketHomeSection viewMode="products" />
       )}
     </div>
   );

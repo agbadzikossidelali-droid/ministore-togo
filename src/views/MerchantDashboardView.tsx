@@ -17,6 +17,7 @@ import {
   Power,
   Printer,
   QrCode,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Star,
@@ -27,6 +28,7 @@ import {
   Upload,
   Volume2,
   VolumeX,
+  WifiOff,
   X,
   Zap
 } from 'lucide-react';
@@ -44,6 +46,7 @@ import {
   normalizePromoCode,
   PROMO_CODE_REGEX
 } from '../lib/businessHours';
+import { formatLastSyncTime } from '../lib/offlineOrdersCache';
 import type { MerchantFaqActionId, MerchantFaqCategory } from '../config/merchantFaq';
 import type { TutorialActionId, TutorialId } from '../config/merchantTutorials';
 import type { QuickStartActionId } from '../config/quickStartSteps';
@@ -133,7 +136,12 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
     browserNotificationPermission,
     setOrderSoundEnabled,
     toggleBrowserOrderAlerts,
-    testOrderAlert
+    testOrderAlert,
+    connectionStatus,
+    isCheckingConnection,
+    ordersLastSyncedAtByStore,
+    ordersUsingCacheByStore,
+    checkConnectionNow
   } = useStore();
 
   const [activeTab, setActiveTab] = useState<MerchantDashboardTab>(initialTab);
@@ -2041,6 +2049,60 @@ export const MerchantDashboardView: React.FC<MerchantDashboardViewProps> = ({ in
                 </span>
               </button>
             </div>
+
+            {/* Offline / Local Cache Sync Status Strip */}
+            {(() => {
+              const lastSync = formatLastSyncTime(ordersLastSyncedAtByStore[store.id]);
+              const isUsingCache = Boolean(ordersUsingCacheByStore[store.id]);
+              const isDegraded = connectionStatus !== 'online' || isUsingCache;
+              if (!isDegraded && !lastSync) return null;
+
+              return (
+                <div
+                  className={`px-3.5 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                    isDegraded
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isDegraded ? (
+                      <WifiOff className="w-4 h-4 text-amber-700 shrink-0" />
+                    ) : (
+                      <Check className="w-3.5 h-3.5 text-[#0F5132] shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {connectionStatus === 'offline'
+                        ? `Mode hors ligne · ${storeOrders.length} commande(s) consultable(s) en cache`
+                        : connectionStatus === 'unstable'
+                        ? `Connexion instable · Affichage du cache local (${storeOrders.length})`
+                        : isUsingCache
+                        ? `Affichage depuis le cache local (${storeOrders.length})`
+                        : `Commandes synchronisées`}
+                      {lastSync ? ` · Dernière synchro : ${lastSync}` : ''}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void checkConnectionNow();
+                    }}
+                    disabled={isCheckingConnection}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                      isDegraded
+                        ? 'bg-white border-amber-300 text-amber-900 hover:bg-amber-100'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 shrink-0 ${isCheckingConnection ? 'animate-spin' : ''}`}
+                    />
+                    <span>{isCheckingConnection ? 'Vérification…' : 'Actualiser'}</span>
+                  </button>
+                </div>
+              );
+            })()}
 
             {/* Real-time new order alerts bar */}
             <div className="px-4 py-3 bg-white border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">

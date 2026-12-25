@@ -91,23 +91,17 @@ export const Navbar: React.FC = () => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsCategoryMenuOpen(false);
-    navigateTo({ type: 'home', section: 'market' });
-    const targetId = marketSearchMode === 'stores' ? 'boutiques-togo' : 'catalogue-produits';
-    window.setTimeout(() => {
-      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
+    navigateTo({
+      type: 'home',
+      section: marketSearchMode === 'stores' ? 'stores' : 'market'
+    });
   };
 
   const handleToggleVerified = () => {
-    const next = !marketVerifiedOnly;
+    const isOnStores = activeView.type === 'home' && activeView.section === 'stores';
+    const next = isOnStores ? !marketVerifiedOnly : true;
     setMarketVerifiedOnly(next);
-    navigateTo({ type: 'home', section: 'market' });
-    window.setTimeout(() => {
-      document.getElementById(next ? 'boutiques-togo' : 'catalogue-produits')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start'
-      });
-    }, 60);
+    navigateTo({ type: 'home', section: 'stores' });
   };
 
   const handleNewArrivals = () => {
@@ -550,9 +544,26 @@ export const Navbar: React.FC = () => {
             <div className="flex items-center gap-5">
               <button
                 type="button"
+                onClick={() => {
+                  setIsCategoryMenuOpen(false);
+                  setMarketVerifiedOnly(false);
+                  navigateTo({ type: 'home', section: 'stores' });
+                }}
+                className={`inline-flex items-center gap-1 py-1.5 font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  activeView.type === 'home' && activeView.section === 'stores' && !marketVerifiedOnly
+                    ? 'text-[#0F5132] font-bold'
+                    : 'text-stone-700 hover:text-[#0F5132]'
+                }`}
+              >
+                <StoreIcon className="w-3.5 h-3.5 text-[#0F5132] shrink-0" />
+                <span>{t.nav.stores}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleToggleVerified}
                 className={`inline-flex items-center gap-1 py-1.5 font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  marketVerifiedOnly && activeView.type === 'home' && activeView.section !== 'sell' && activeView.section !== 'pricing'
+                  marketVerifiedOnly && activeView.type === 'home' && activeView.section === 'stores'
                     ? 'text-[#0F5132] font-bold'
                     : 'text-stone-700 hover:text-[#0F5132]'
                 }`}

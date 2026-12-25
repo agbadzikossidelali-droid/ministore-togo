@@ -432,7 +432,7 @@ export async function deleteProductFromFirestore(storeId: string, productId: str
  */
 export function listenOrdersForStore(
   storeId: string,
-  onData: (orders: Order[]) => void,
+  onData: (orders: Order[], meta?: { fromCache: boolean; hasPendingWrites: boolean }) => void,
   onError?: (err: unknown) => void,
   limitCount: number = 60
 ): () => void {
@@ -444,13 +444,17 @@ export function listenOrdersForStore(
   );
   return onSnapshot(
     q,
+    { includeMetadataChanges: true },
     (snapshot) => {
       const orders: Order[] = [];
       snapshot.forEach((docSnap) => {
         orders.push(docSnap.data() as Order);
       });
       orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      onData(orders);
+      onData(orders, {
+        fromCache: snapshot.metadata.fromCache,
+        hasPendingWrites: snapshot.metadata.hasPendingWrites
+      });
     },
     (error) => {
       console.warn(`Erreur écoute commandes (${path}):`, error);

@@ -20,6 +20,14 @@ export const Footer: React.FC = () => {
         <nav className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1.5 text-[11px]">
           <button
             type="button"
+            onClick={() => navigateTo({ type: 'home', section: 'stores' })}
+            className="hover:text-[#0F5132] transition-colors cursor-pointer font-medium text-stone-700"
+          >
+            {t.nav.stores}
+          </button>
+          <span aria-hidden="true" className="text-stone-300">·</span>
+          <button
+            type="button"
             onClick={() => navigateTo({ type: 'home', section: 'pricing' })}
             className="hover:text-[#0F5132] transition-colors cursor-pointer font-medium text-stone-700"
           >
