@@ -1,11 +1,13 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, BellRing, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { formatXOF } from '../lib/togoData';
 
 export const NewOrderAlertBanner: React.FC = () => {
   const { latestNewOrderAlert, dismissNewOrderAlert, navigateTo } = useStore();
+  const { t } = useLanguage();
 
   const handleOpenOrders = () => {
     dismissNewOrderAlert();
@@ -32,7 +34,7 @@ export const NewOrderAlertBanner: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs text-emerald-300 font-semibold">
-                  <span>{latestNewOrderAlert.isTest ? 'Test d’alerte commande' : 'Nouvelle commande'}</span>
+                  <span>{latestNewOrderAlert.isTest ? t.orderAlert.testTitle : t.orderAlert.newOrderTitle}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums text-white">
                     #{latestNewOrderAlert.order.orderCode}
@@ -56,7 +58,7 @@ export const NewOrderAlertBanner: React.FC = () => {
               type="button"
               onClick={dismissNewOrderAlert}
               className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-              aria-label="Fermer l’alerte de commande"
+              aria-label={t.orderAlert.closeAria}
             >
               <X className="w-4 h-4" />
             </button>
@@ -68,14 +70,14 @@ export const NewOrderAlertBanner: React.FC = () => {
               onClick={dismissNewOrderAlert}
               className="px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
             >
-              Plus tard
+              {t.orderAlert.later}
             </button>
             <button
               type="button"
               onClick={handleOpenOrders}
               className="px-3.5 py-1.5 bg-[#0F5132] hover:bg-[#146c43] text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>Voir la commande</span>
+              <span>{t.orderAlert.viewOrder}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Download, MessageCircle, QrCode, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { Store } from '../types';
 
 interface QRModalProps {
@@ -10,6 +11,7 @@ interface QRModalProps {
 }
 
 export const QRModal: React.FC<QRModalProps> = ({ store, isOpen, onClose }) => {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrError, setQrError] = useState(false);
@@ -89,7 +91,7 @@ export const QRModal: React.FC<QRModalProps> = ({ store, isOpen, onClose }) => {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Fermer"
+          aria-label={t.common.close}
           className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -101,14 +103,14 @@ export const QRModal: React.FC<QRModalProps> = ({ store, isOpen, onClose }) => {
 
         <h3 className="text-base font-bold text-stone-900 mb-1">{store.name}</h3>
         <p className="text-xs text-stone-500 mb-4">
-          QR Code officiel généré localement pour vitrine, flyers et emballages
+          {t.qr.subtitle}
         </p>
 
         {/* QR Code Container (100% local, zero external API calls) */}
         <div className="p-4 bg-white border border-stone-200 rounded-xl shadow-xs inline-block mb-4">
           {qrError ? (
             <div className="w-48 h-48 flex items-center justify-center text-xs text-stone-500 px-3">
-              Impossible de générer le QR Code. Utilisez le bouton Copier le lien ci-dessous.
+              {t.qr.errorText}
             </div>
           ) : qrDataUrl ? (
             <img
@@ -135,7 +137,7 @@ export const QRModal: React.FC<QRModalProps> = ({ store, isOpen, onClose }) => {
             className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-[#0F5132] border border-emerald-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>Télécharger le QR Code (PNG)</span>
+            <span>{t.qr.downloadPng}</span>
           </button>
 
           <button
@@ -146,12 +148,12 @@ export const QRModal: React.FC<QRModalProps> = ({ store, isOpen, onClose }) => {
             {copied ? (
               <>
                 <Check className="w-4 h-4 text-[#0F5132]" />
-                <span className="text-[#0F5132]">Lien copié dans le presse-papier !</span>
+                <span className="text-[#0F5132]">{t.qr.linkCopied}</span>
               </>
             ) : (
               <>
                 <Copy className="w-4 h-4 text-stone-600" />
-                <span>Copier le lien public</span>
+                <span>{t.qr.copyPublicLink}</span>
               </>
             )}
           </button>
@@ -162,7 +164,7 @@ export const QRModal: React.FC<QRModalProps> = ({ store, isOpen, onClose }) => {
             className="w-full py-2.5 px-3 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <MessageCircle className="w-4 h-4" />
-            <span>Partager sur WhatsApp</span>
+            <span>{t.qr.shareWhatsApp}</span>
           </button>
         </div>
       </div>

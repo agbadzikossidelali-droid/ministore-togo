@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Download, PlusSquare, Share, Smartphone, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { MINISTORE_LOGO_URL } from '../lib/togoData';
 
@@ -13,6 +14,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   className = ''
 }) => {
   const { showInstallButton, isInstalling, promptInstall } = usePWAInstall();
+  const { t } = useLanguage();
   const [showIosGuide, setShowIosGuide] = useState(false);
 
   if (!showInstallButton) return null;
@@ -34,7 +36,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-xs font-semibold text-[#0F5132] bg-emerald-50 hover:bg-emerald-100 flex items-center gap-2.5 transition-colors cursor-pointer ${className}`}
         >
           <Download className="w-4 h-4 text-[#0F5132] shrink-0" />
-          <span>{isInstalling ? 'Installation...' : 'Installer l’application'}</span>
+          <span>{isInstalling ? t.pwa.installing : t.pwa.installApp}</span>
         </button>
       ) : variant === 'card' ? (
         <button
@@ -44,7 +46,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className={`min-h-[44px] px-4 py-2.5 bg-[#EAB308] hover:bg-yellow-400 text-stone-950 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer ${className}`}
         >
           <Smartphone className="w-4 h-4 shrink-0" />
-          <span>{isInstalling ? 'Installation...' : 'Installer MINISTORE Togo'}</span>
+          <span>{isInstalling ? t.pwa.installing : t.pwa.installFull}</span>
         </button>
       ) : (
         <button
@@ -52,10 +54,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={handleClick}
           disabled={isInstalling}
           className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#0F5132] border border-emerald-200 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${className}`}
-          title="Installer MINISTORE Togo sur votre téléphone ou PC"
+          title={t.pwa.installTitle}
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
-          <span className="hidden lg:inline">{isInstalling ? 'Installation...' : 'Installer'}</span>
+          <span className="hidden lg:inline">{isInstalling ? t.pwa.installing : t.pwa.installShort}</span>
         </button>
       )}
 
@@ -70,7 +72,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               type="button"
               onClick={() => setShowIosGuide(false)}
               className="absolute top-3.5 right-3.5 p-2 text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-100 cursor-pointer"
-              aria-label="Fermer"
+              aria-label={t.common.close}
             >
               <X className="w-4 h-4" />
             </button>
@@ -82,8 +84,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 className="w-12 h-12 rounded-xl object-contain bg-[#FDF4DE] p-1 border border-stone-200 shrink-0"
               />
               <div>
-                <h3 className="text-sm font-bold text-stone-900">Installer MINISTORE Togo</h3>
-                <p className="text-xs text-stone-500">Accès rapide depuis votre écran d’accueil</p>
+                <h3 className="text-sm font-bold text-stone-900">{t.pwa.iosTitle}</h3>
+                <p className="text-xs text-stone-500">{t.pwa.iosSubtitle}</p>
               </div>
             </div>
 
@@ -117,7 +119,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               onClick={() => setShowIosGuide(false)}
               className="w-full min-h-[44px] py-2.5 px-4 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
             >
-              Compris
+              {t.pwa.understood}
             </button>
           </div>
         </div>

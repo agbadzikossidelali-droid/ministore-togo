@@ -1,17 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BadgeCheck,
   Check,
   ChevronLeft,
   ChevronRight,
   Eye,
   Heart,
+  MapPin,
   MessageCircle,
   Minus,
   Plus,
   Share2,
   ShoppingBag,
+  Store as StoreIcon,
   X
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { DEFAULT_PRODUCT_IMAGE_URL, formatXOF } from '../lib/togoData';
 import { generateDirectProductWhatsAppMessage, openWhatsAppChat } from '../lib/whatsapp';
@@ -22,6 +26,8 @@ interface ProductCardProps {
   storeWhatsappNumber?: string;
   storeName?: string;
   storeSlug?: string;
+  storeLocation?: string;
+  isStoreVerified?: boolean;
   autoOpen?: boolean;
   onQuickViewChange?: (isOpen: boolean) => void;
 }
@@ -31,10 +37,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   storeWhatsappNumber,
   storeName = 'Boutique',
   storeSlug,
+  storeLocation,
+  isStoreVerified = false,
   autoOpen = false,
   onQuickViewChange
 }) => {
-  const { addToCart, wishlist, toggleWishlist, showToast } = useStore();
+  const { addToCart, wishlist, toggleWishlist, showToast, navigateTo } = useStore();
+  const { t } = useLanguage();
   const isFavorite = wishlist.includes(product.id);
 
   // Variant selection state
@@ -109,10 +118,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     try {
       await navigator.clipboard?.writeText(productShareUrl);
       setCopiedProductLink(true);
-      showToast('Lien du produit copié ! Partagez-le sur WhatsApp ou Facebook.');
+      showToast(t.product.productLinkCopiedToast);
       window.setTimeout(() => setCopiedProductLink(false), 2500);
     } catch {
-      showToast('Impossible de copier le lien sur cet appareil.');
+      showToast(t.product.copyFailedToast);
     }
   };
 
@@ -131,12 +140,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <>
-      <div className="group bg-white rounded-2xl border border-stone-200/90 hover:border-[#0F5132]/40 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden">
+      <div
+        onClick={openQuickView}
+        className="group bg-white rounded-2xl border border-stone-200/90 hover:border-[#0F5132]/50 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden cursor-pointer"
+      >
         {/* Product Image Container */}
-        <div
-          onClick={openQuickView}
-          className="relative aspect-[4/3] bg-[#F7F2E8] overflow-hidden cursor-pointer"
-        >
+        <div className="relative aspect-[4/3] bg-[#F7F2E8] overflow-hidden">
           <img
             src={mainImage?.url || DEFAULT_PRODUCT_IMAGE_URL}
             alt={product.title}
@@ -153,7 +162,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {/* Photo count badge if multi-image */}
           {images.length > 1 && (
             <span className="absolute top-2.5 left-2.5 text-[10px] font-semibold bg-stone-950/70 text-white px-2 py-0.5 rounded-md backdrop-blur-xs">
-              {images.length} photos
+              {images.length} {t.product.photosWord}
             </span>
           )}
 
@@ -175,7 +184,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             className={`absolute top-2 right-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
               isFavorite ? 'bg-rose-50 text-rose-600' : 'bg-white/85 text-stone-600 hover:text-rose-600'
             }`}
-            aria-label="Ajouter aux favoris"
+            aria-label={t.product.addToFavoritesAria}
           >
             <Heart className={`w-4 h-4 ${isFavorite ? 'fill-rose-600' : ''}`} />
           </button>
@@ -184,15 +193,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="absolute bottom-2.5 left-2.5">
             {isOutOfStock ? (
               <span className="text-[11px] font-semibold bg-stone-900/90 text-rose-300 px-2 py-0.5 rounded-md backdrop-blur-xs">
-                Rupture de stock
+                {t.product.outOfStock}
               </span>
             ) : currentStock <= product.lowStockThreshold ? (
               <span className="text-[11px] font-semibold bg-amber-600/95 text-white px-2 py-0.5 rounded-md backdrop-blur-xs">
-                Plus que {currentStock}
+                {t.product.onlyLeftPrefix} {currentStock}
               </span>
             ) : (
               <span className="text-[11px] font-medium bg-[#0F5132]/90 text-white px-2 py-0.5 rounded-md backdrop-blur-xs">
-                En stock ({currentStock})
+                {t.product.inStockPrefix} ({currentStock})
               </span>
             )}
           </div>
@@ -208,7 +217,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               className="text-[11px] font-semibold text-[#0F5132] hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
             >
               <Eye className="w-3 h-3" />
-              <span>Détails</span>
+              <span>{t.common.details}</span>
             </button>
           </div>
 
@@ -223,7 +232,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {/* Variants Selector Chips if available */}
           {product.hasVariants && product.variants && product.variants.length > 1 && (
             <div className="mb-3">
-              <p className="text-[11px] text-stone-500 mb-1">Option :</p>
+              <p className="text-[11px] text-stone-500 mb-1">{t.product.optionLabel}</p>
               <div className="flex flex-wrap gap-1.5">
                 {product.variants.map((v) => {
                   const label = Object.values(v.combination).join(' · ');
@@ -233,7 +242,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     <button
                       type="button"
                       key={v.id}
-                      onClick={() => setSelectedVariantId(v.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedVariantId(v.id);
+                      }}
                       disabled={isVariantOut}
                       className={`text-xs px-2 py-1 rounded-md border transition-all cursor-pointer ${
                         isSelected
@@ -251,14 +263,24 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
           )}
 
-          {/* Pricing: Tabular Numbers */}
-          <div className="mt-auto pt-2 flex items-baseline justify-between border-t border-stone-100">
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-base sm:text-lg font-bold font-mono text-stone-900 tabular-nums">
+          {/* Store / Verified mini row */}
+          <div className="flex items-center justify-between gap-1 text-[11px] text-stone-500 mb-1">
+            <span className="truncate flex items-center gap-1">
+              {isStoreVerified && (
+                <BadgeCheck className="w-3.5 h-3.5 text-[#0F5132] shrink-0" />
+              )}
+              <span className="truncate">{storeName}</span>
+            </span>
+          </div>
+
+          {/* Pricing: Bold Tabular FCFA */}
+          <div className="mt-auto pt-1 flex items-baseline justify-between">
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-sm sm:text-base font-extrabold font-mono text-stone-900 tabular-nums">
                 {formatXOF(currentPrice)}
               </span>
               {product.compareAtPriceXOF && product.compareAtPriceXOF > currentPrice && (
-                <span className="text-xs text-stone-400 line-through font-mono tabular-nums">
+                <span className="text-[11px] text-stone-400 line-through font-mono tabular-nums">
                   {formatXOF(product.compareAtPriceXOF)}
                 </span>
               )}
@@ -269,7 +291,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="grid grid-cols-2 gap-2 mt-3 pt-1">
             <button
               type="button"
-              onClick={() => handleAddToCart(1)}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleAddToCart(1);
+              }}
               disabled={isOutOfStock}
               className={`min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                 isOutOfStock
@@ -278,27 +303,33 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Panier</span>
+              <span className="truncate">{t.product.cartBtn}</span>
             </button>
 
             {storeWhatsappNumber ? (
               <button
                 type="button"
-                onClick={handleDirectWhatsApp}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDirectWhatsApp();
+                }}
                 className="min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-2.5 text-xs font-semibold rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0F5132] border border-emerald-200 transition-all cursor-pointer"
-                title="Commander directement sur WhatsApp"
+                title={t.product.whatsappOrderTitle}
               >
                 <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">WhatsApp</span>
+                <span className="truncate">{t.common.whatsapp}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={openQuickView}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openQuickView();
+                }}
                 className="min-h-[40px] flex items-center justify-center gap-1 py-2 px-2 text-xs font-semibold rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5 shrink-0" />
-                <span>Détails</span>
+                <span>{t.common.details}</span>
               </button>
             )}
           </div>
@@ -313,21 +344,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           <div className="fixed inset-0 bg-stone-950/70 backdrop-blur-xs" />
           <div
-            className="relative bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden z-10 border border-stone-200 my-auto"
+            className="relative bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-hidden z-10 border border-stone-200 flex flex-col mt-auto md:my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={closeQuickView}
-              className="absolute top-3.5 right-3.5 z-20 min-w-[40px] min-h-[40px] rounded-full bg-white/90 hover:bg-stone-100 text-stone-700 flex items-center justify-center shadow-sm cursor-pointer"
-              aria-label="Fermer la fiche produit"
+              className="absolute top-3 right-3 z-20 min-w-[38px] min-h-[38px] rounded-full bg-white/90 hover:bg-stone-100 text-stone-700 flex items-center justify-center shadow-sm cursor-pointer"
+              aria-label={t.product.closeQuickViewAria}
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="grid grid-cols-1 md:grid-cols-2">
+            <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2">
               {/* Left: Gallery */}
-              <div className="bg-[#F7F2E8] p-4 flex flex-col justify-between gap-3">
+              <div className="bg-[#F7F2E8] p-3 sm:p-4 flex flex-col justify-between gap-2.5">
                 <div className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-stone-200">
                   <img
                     src={activeModalImage?.url || DEFAULT_PRODUCT_IMAGE_URL}
@@ -345,7 +376,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                         type="button"
                         onClick={() => setActiveImageIdx((prev) => (prev - 1 + images.length) % images.length)}
                         className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-800 flex items-center justify-center shadow-xs cursor-pointer"
-                        aria-label="Photo précédente"
+                        aria-label={t.product.prevPhotoAria}
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -353,12 +384,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                         type="button"
                         onClick={() => setActiveImageIdx((prev) => (prev + 1) % images.length)}
                         className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-stone-800 flex items-center justify-center shadow-xs cursor-pointer"
-                        aria-label="Photo suivante"
+                        aria-label={t.product.nextPhotoAria}
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </>
                   )}
+                  {/* Alibaba-style Photos X/Y Counter */}
+                  <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 text-[11px] font-semibold bg-stone-950/70 text-white px-2.5 py-0.5 rounded-full backdrop-blur-xs tabular-nums">
+                    Photos {activeImageIdx + 1}/{images.length}
+                  </span>
                 </div>
 
                 {images.length > 1 && (
@@ -386,10 +421,24 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               {/* Right: Info & Actions */}
               <div className="p-5 sm:p-6 flex flex-col justify-between gap-4">
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-xs text-stone-500">
-                    <span className="font-semibold text-[#0F5132]">{storeName}</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
+                    <span className="font-semibold text-[#0F5132] inline-flex items-center gap-1">
+                      {isStoreVerified && (
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#0F5132] shrink-0" />
+                      )}
+                      <span>{storeName}</span>
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span>{product.category}</span>
+                    {storeLocation && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-0.5 text-stone-600">
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span>{storeLocation}</span>
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <h2 className="text-lg sm:text-xl font-bold text-stone-900 leading-snug pr-6">
@@ -408,13 +457,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   </div>
 
                   <p className="text-xs text-stone-600 leading-relaxed whitespace-pre-line max-h-36 overflow-y-auto">
-                    {product.description || 'Article proposé par un commerçant togolais sur MINISTORE Togo.'}
+                    {product.description || t.product.fallbackDesc}
                   </p>
 
                   {/* Variants inside modal */}
                   {product.hasVariants && product.variants && product.variants.length > 0 && (
                     <div className="pt-1">
-                      <p className="text-[11px] font-semibold text-stone-700 mb-1.5">Choisir une option :</p>
+                      <p className="text-[11px] font-semibold text-stone-700 mb-1.5">{t.product.chooseOption}</p>
                       <div className="flex flex-wrap gap-1.5">
                         {product.variants.map((v) => {
                           const label = Object.values(v.combination).join(' · ');
@@ -449,7 +498,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                         type="button"
                         onClick={() => setModalQty((q) => Math.max(1, q - 1))}
                         className="min-w-[38px] min-h-[38px] flex items-center justify-center text-stone-700 hover:bg-stone-100 cursor-pointer"
-                        aria-label="Diminuer la quantité"
+                        aria-label={t.product.decreaseQtyAria}
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
@@ -459,67 +508,84 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                         onClick={() => setModalQty((q) => Math.min(Math.max(1, currentStock), Math.min(50, q + 1)))}
                         disabled={isOutOfStock || modalQty >= currentStock}
                         className="min-w-[38px] min-h-[38px] flex items-center justify-center text-stone-700 hover:bg-stone-100 disabled:opacity-40 cursor-pointer"
-                        aria-label="Augmenter la quantité"
+                        aria-label={t.product.increaseQtyAria}
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
                     <span className="text-xs font-semibold text-stone-600">
-                      {isOutOfStock ? 'Rupture de stock' : `${currentStock} disponible(s)`}
+                      {isOutOfStock ? t.product.outOfStock : `${currentStock} ${t.product.availableCount}`}
                     </span>
                   </div>
                 </div>
 
-                <div className="space-y-2 pt-2">
+                {productShareUrl && (
                   <button
                     type="button"
-                    disabled={isOutOfStock}
-                    onClick={() => {
-                      handleAddToCart(modalQty);
-                      closeQuickView();
-                    }}
-                    className={`w-full min-h-[44px] py-2.5 px-4 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                      isOutOfStock
-                        ? 'bg-stone-100 text-stone-400 cursor-not-allowed'
-                        : 'bg-[#0F5132] hover:bg-[#0A3822] text-white shadow-xs'
-                    }`}
+                    onClick={handleShareProduct}
+                    className="w-full min-h-[38px] py-2 px-4 bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <ShoppingBag className="w-4 h-4" />
-                    <span>{isOutOfStock ? 'Indisponible' : `Ajouter au panier · ${formatXOF(currentPrice * modalQty)}`}</span>
+                    {copiedProductLink ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#0F5132]" />
+                        <span className="text-[#0F5132]">{t.product.linkCopiedShare}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="w-3.5 h-3.5 text-stone-500" />
+                        <span>{t.product.shareArticle}</span>
+                      </>
+                    )}
                   </button>
-
-                  {storeWhatsappNumber && (
-                    <button
-                      type="button"
-                      onClick={handleDirectWhatsApp}
-                      className="w-full min-h-[44px] py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-[#0F5132] border border-emerald-200 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>Commander directement sur WhatsApp</span>
-                    </button>
-                  )}
-
-                  {productShareUrl && (
-                    <button
-                      type="button"
-                      onClick={handleShareProduct}
-                      className="w-full min-h-[40px] py-2 px-4 bg-white hover:bg-stone-50 text-stone-700 border border-stone-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      {copiedProductLink ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-[#0F5132]" />
-                          <span className="text-[#0F5132]">Lien copié pour WhatsApp / Facebook</span>
-                        </>
-                      ) : (
-                        <>
-                          <Share2 className="w-3.5 h-3.5 text-stone-500" />
-                          <span>Partager cet article (aperçu WhatsApp / Facebook)</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
+            </div>
+
+            {/* Alibaba-Style Fixed Bottom Action Bar (La boutique | Discuter | Commander) */}
+            <div className="shrink-0 bg-white border-t border-stone-200 px-3 sm:px-5 py-2.5 flex items-center gap-2.5">
+              {storeSlug && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeQuickView();
+                    navigateTo({ type: 'store_public', slug: storeSlug });
+                  }}
+                  className="flex flex-col items-center justify-center min-w-[64px] py-1 px-1.5 rounded-xl text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <StoreIcon className="w-4 h-4 text-[#0F5132]" />
+                  <span className="text-[10px] font-semibold mt-0.5 leading-tight whitespace-nowrap">
+                    {t.home.visitStoreShort}
+                  </span>
+                </button>
+              )}
+
+              {storeWhatsappNumber && (
+                <button
+                  type="button"
+                  onClick={handleDirectWhatsApp}
+                  className="flex-1 min-h-[42px] px-3 py-2 rounded-full border border-[#0F5132] bg-white hover:bg-emerald-50 text-[#0F5132] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  <span>{t.home.chatWhatsAppShort}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={isOutOfStock}
+                onClick={() => {
+                  handleAddToCart(modalQty);
+                  closeQuickView();
+                }}
+                className={`flex-1 min-h-[42px] px-4 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  isOutOfStock
+                    ? 'bg-stone-100 text-stone-400 cursor-not-allowed'
+                    : 'bg-[#0F5132] hover:bg-[#0A3822] text-white'
+                }`}
+              >
+                <ShoppingBag className="w-4 h-4 shrink-0" />
+                <span>{isOutOfStock ? t.common.unavailable : t.home.orderNowShort}</span>
+              </button>
             </div>
           </div>
         </div>

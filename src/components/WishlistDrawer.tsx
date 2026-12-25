@@ -1,11 +1,13 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Heart, Store as StoreIcon, Trash2, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { DEFAULT_PRODUCT_IMAGE_URL, formatXOF } from '../lib/togoData';
 import type { WishlistItemSnapshot } from '../types';
 
 export const WishlistDrawer: React.FC = () => {
+  const { t } = useLanguage();
   const {
     wishlist,
     wishlistItems,
@@ -30,7 +32,7 @@ export const WishlistDrawer: React.FC = () => {
           productId: liveProduct.id,
           storeId: liveProduct.storeId,
           ...(resolvedSlug ? { storeSlug: resolvedSlug } : {}),
-          storeName: store?.name || cached?.storeName || 'Boutique MINISTORE',
+          storeName: store?.name || cached?.storeName || t.wishlist.defaultStoreName,
           title: liveProduct.title,
           category: liveProduct.category,
           priceXOF: liveProduct.priceXOF,
@@ -42,7 +44,7 @@ export const WishlistDrawer: React.FC = () => {
         return {
           ...cached,
           ...(resolvedSlug ? { storeSlug: resolvedSlug } : {}),
-          storeName: store?.name || cached.storeName || 'Boutique MINISTORE'
+          storeName: store?.name || cached.storeName || t.wishlist.defaultStoreName
         };
       }
       return null;
@@ -65,7 +67,7 @@ export const WishlistDrawer: React.FC = () => {
           className="fixed inset-0 z-50 flex justify-end"
           role="dialog"
           aria-modal="true"
-          aria-label="Mes articles favoris"
+          aria-label={t.wishlist.dialogAria}
         >
           {/* Backdrop */}
           <motion.div
@@ -93,17 +95,17 @@ export const WishlistDrawer: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-stone-900">
-                    Mes favoris ({wishlist.length})
+                    {t.wishlist.titlePrefix} ({wishlist.length})
                   </h2>
                   <p className="text-[11px] text-stone-500">
-                    Retrouvez les articles enregistrés sur cet appareil
+                    {t.wishlist.subtitle}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsWishlistOpen(false)}
-                aria-label="Fermer mes favoris"
+                aria-label={t.wishlist.closeAria}
                 className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -118,10 +120,10 @@ export const WishlistDrawer: React.FC = () => {
                     <Heart className="w-6 h-6" />
                   </div>
                   <h3 className="text-sm font-bold text-stone-900">
-                    Aucun article en favori pour le moment
+                    {t.wishlist.emptyTitle}
                   </h3>
                   <p className="text-xs text-stone-500 max-w-xs leading-relaxed">
-                    Cliquez sur le cœur d’un produit pour le sauvegarder ici et le retrouver rapidement plus tard.
+                    {t.wishlist.emptyDesc}
                   </p>
                   <button
                     type="button"
@@ -131,7 +133,7 @@ export const WishlistDrawer: React.FC = () => {
                     }}
                     className="min-h-[42px] px-4 py-2 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
                   >
-                    Explorer les boutiques
+                    {t.wishlist.exploreStores}
                   </button>
                 </div>
               ) : (
@@ -161,7 +163,7 @@ export const WishlistDrawer: React.FC = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 text-[11px] text-stone-500 mb-0.5">
                         <StoreIcon className="w-3 h-3 text-[#0F5132] shrink-0" />
-                        <span className="truncate">{item.storeName || 'Boutique MINISTORE'}</span>
+                        <span className="truncate">{item.storeName || t.wishlist.defaultStoreName}</span>
                       </div>
                       <button
                         type="button"
@@ -179,7 +181,7 @@ export const WishlistDrawer: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleOpenFavorite(item)}
-                        aria-label={`Voir ${item.title}`}
+                        aria-label={`${t.common.visit} ${item.title}`}
                         className="min-w-[36px] min-h-[36px] rounded-lg bg-emerald-50 hover:bg-[#0F5132] text-[#0F5132] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <ArrowRight className="w-4 h-4" />
@@ -187,7 +189,7 @@ export const WishlistDrawer: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => toggleWishlist(item.productId)}
-                        aria-label={`Retirer ${item.title} des favoris`}
+                        aria-label={`${t.common.remove} ${item.title}`}
                         className="min-w-[36px] min-h-[36px] rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -209,14 +211,14 @@ export const WishlistDrawer: React.FC = () => {
                   }}
                   className="text-xs font-semibold text-[#0F5132] hover:underline cursor-pointer"
                 >
-                  Voir dans Mon compte
+                  {t.wishlist.viewInAccount}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsWishlistOpen(false)}
                   className="min-h-[40px] px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
                 >
-                  Continuer mes achats
+                  {t.common.continueShopping}
                 </button>
               </div>
             )}

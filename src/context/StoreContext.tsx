@@ -62,6 +62,7 @@ import {
   Review,
   Store,
   StorePrivateMetrics,
+  StoreSector,
   StoreSubscription,
   SubscriptionPayment,
   UserRole,
@@ -70,7 +71,7 @@ import {
 import { useAuth } from './AuthContext';
 
 export type ActiveView =
-  | { type: 'home' }
+  | { type: 'home'; section?: 'market' | 'sell' | 'pricing' }
   | { type: 'store_public'; slug: string; productId?: string }
   | { type: 'order_tracking'; orderCode: string }
   | { type: 'merchant_dashboard'; tab?: 'overview' | 'products' | 'orders' | 'subscription' | 'settings' | 'faq' }
@@ -81,6 +82,17 @@ export type ActiveView =
   | { type: 'data_deletion' };
 
 function getViewFromPath(pathname: string): ActiveView {
+  if (pathname === '/vendre' || pathname === '/vendre/') {
+    return { type: 'home', section: 'sell' };
+  }
+  if (
+    pathname === '/tarifs' ||
+    pathname === '/tarifs/' ||
+    pathname === '/abonnements' ||
+    pathname === '/abonnements/'
+  ) {
+    return { type: 'home', section: 'pricing' };
+  }
   if (pathname === '/compte') {
     return { type: 'account' };
   }
@@ -107,7 +119,7 @@ function getViewFromPath(pathname: string): ActiveView {
     const orderCode = pathname.replace('/suivi/', '').trim();
     return { type: 'order_tracking', orderCode };
   }
-  return { type: 'home' };
+  return { type: 'home', section: 'market' };
 }
 
 function getPathFromView(view: ActiveView): string {
@@ -125,6 +137,11 @@ function getPathFromView(view: ActiveView): string {
     case 'order_tracking':
       return view.orderCode ? `/suivi/${encodeURIComponent(view.orderCode)}` : '/suivi';
     case 'home':
+      return view.section === 'sell'
+        ? '/vendre'
+        : view.section === 'pricing'
+        ? '/tarifs'
+        : '/';
     default:
       return '/';
   }
@@ -223,6 +240,20 @@ interface StoreContextType {
   togglePilot: (storeId: string, enable: boolean) => void;
   toggleStoreActive: (storeId: string, isActive: boolean) => Promise<void>;
   addReview: (data: Parameters<typeof miniStoreEngine.addReview>[0]) => Promise<Review>;
+  // Shared Marketplace Navigation & Filters
+  marketSector: StoreSector | 'all';
+  setMarketSector: (sector: StoreSector | 'all') => void;
+  marketSearchQuery: string;
+  setMarketSearchQuery: (query: string) => void;
+  marketCity: string;
+  setMarketCity: (city: string) => void;
+  marketSearchMode: 'products' | 'stores';
+  setMarketSearchMode: (mode: 'products' | 'stores') => void;
+  marketVerifiedOnly: boolean;
+  setMarketVerifiedOnly: (verified: boolean) => void;
+  isCategoryMenuOpen: boolean;
+  setIsCategoryMenuOpen: (open: boolean) => void;
+  resetMarketFilters: () => void;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
@@ -237,6 +268,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     return { type: 'home' };
   });
+
+  const [marketSector, setMarketSector] = useState<StoreSector | 'all'>('all');
+  const [marketSearchQuery, setMarketSearchQuery] = useState<string>('');
+  const [marketCity, setMarketCity] = useState<string>('all');
+  const [marketSearchMode, setMarketSearchMode] = useState<'products' | 'stores'>('products');
+  const [marketVerifiedOnly, setMarketVerifiedOnly] = useState<boolean>(false);
+  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState<boolean>(false);
+
+  const resetMarketFilters = useCallback(() => {
+    setMarketSector('all');
+    setMarketSearchQuery('');
+    setMarketCity('all');
+    setMarketVerifiedOnly(false);
+  }, []);
 
   // Listen to browser navigation (back/forward and deep links)
   useEffect(() => {
@@ -1994,7 +2039,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         rejectPayment,
         togglePilot,
         toggleStoreActive,
-        addReview
+        addReview,
+        marketSector,
+        setMarketSector,
+        marketSearchQuery,
+        setMarketSearchQuery,
+        marketCity,
+        setMarketCity,
+        marketSearchMode,
+        setMarketSearchMode,
+        marketVerifiedOnly,
+        setMarketVerifiedOnly,
+        isCategoryMenuOpen,
+        setIsCategoryMenuOpen,
+        resetMarketFilters
       }}
     >
       {children}

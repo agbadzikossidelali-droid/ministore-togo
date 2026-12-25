@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Wifi, WifiOff } from 'lucide-react';
 
+import { useLanguage } from '../context/LanguageContext';
+
 export const OfflineIndicator: React.FC = () => {
+  const { t } = useLanguage();
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -48,12 +51,12 @@ export const OfflineIndicator: React.FC = () => {
       {isOnline ? (
         <>
           <Wifi className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-          <span>Connexion rétablie · Synchronisation cloud active.</span>
+          <span>{t.offline.reconnected}</span>
         </>
       ) : (
         <>
           <WifiOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span>Mode hors ligne · Les boutiques déjà consultées restent accessibles, les nouvelles commandes requièrent une connexion.</span>
+          <span>{t.offline.offline}</span>
         </>
       )}
     </div>

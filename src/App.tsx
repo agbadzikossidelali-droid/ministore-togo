@@ -16,6 +16,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { PageSkeleton, TopRouteProgressBar } from './components/PageSkeleton';
 import { Toast } from './components/Toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { ActiveView, StoreProvider, useStore } from './context/StoreContext';
 import { useCapacitorAndroid } from './lib/useCapacitorAndroid';
 import { HomeView } from './views/HomeView';
@@ -59,6 +60,10 @@ function getRouteTransitionKey(view: ActiveView): string {
 interface RouteErrorBoundaryProps {
   resetKey: string;
   onGoHome: () => void;
+  title: string;
+  description: string;
+  reloadLabel: string;
+  backHomeLabel: string;
   children: React.ReactNode;
 }
 
@@ -87,10 +92,10 @@ class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBo
             <RefreshCw className="w-6 h-6" />
           </div>
           <h2 className="text-xl font-bold text-stone-900">
-            Chargement de la page interrompu
+            {this.props.title}
           </h2>
           <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-            Vérifiez votre connexion internet ou actualisez l’application si une nouvelle version vient d’être publiée.
+            {this.props.description}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             <button
@@ -98,7 +103,7 @@ class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBo
               onClick={() => window.location.reload()}
               className="min-h-[42px] px-4 py-2 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
             >
-              Actualiser la page
+              {this.props.reloadLabel}
             </button>
             <button
               type="button"
@@ -108,7 +113,7 @@ class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBo
               }}
               className="min-h-[42px] px-4 py-2 bg-white hover:bg-[#F7F2E8] text-stone-700 border border-stone-300 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
             >
-              Retour à l’accueil
+              {this.props.backHomeLabel}
             </button>
           </div>
         </div>
@@ -122,6 +127,7 @@ class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBo
 const MainAppContent: React.FC = () => {
   const { activeView, isCartOpen, setIsCartOpen, navigateTo, isLoadingStores } = useStore();
   const { isAuthModalOpen, closeAuthModal, authLoading } = useAuth();
+  const { t } = useLanguage();
 
   const routeKey = getRouteTransitionKey(activeView);
   const previousRouteKeyRef = useRef<string>(routeKey);
@@ -163,7 +169,7 @@ const MainAppContent: React.FC = () => {
   const renderActiveView = () => {
     switch (activeView.type) {
       case 'home':
-        return <HomeView />;
+        return <HomeView initialSection={activeView.section || 'market'} />;
       case 'store_public':
         return <StorePublicView slug={activeView.slug} initialProductId={activeView.productId} />;
       case 'order_tracking':
@@ -195,6 +201,10 @@ const MainAppContent: React.FC = () => {
           <RouteErrorBoundary
             resetKey={routeKey}
             onGoHome={() => navigateTo({ type: 'home' })}
+            title={t.common.errorBoundaryTitle}
+            description={t.common.errorBoundaryDesc}
+            reloadLabel={t.common.reloadPage}
+            backHomeLabel={t.common.backHome}
           >
             <AnimatePresence mode="wait" initial={false} onExitComplete={handleExitComplete}>
               <motion.div
@@ -232,10 +242,12 @@ const MainAppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <StoreProvider>
-        <MainAppContent />
-      </StoreProvider>
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <StoreProvider>
+          <MainAppContent />
+        </StoreProvider>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

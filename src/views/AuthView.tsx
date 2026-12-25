@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FACEBOOK_LOGIN_ENABLED } from '../config/authConfig';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { MINISTORE_LOGO_URL } from '../lib/togoData';
 import { UserRole } from '../types';
@@ -27,6 +28,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   initialMode = 'login',
   defaultRole = 'customer'
 }) => {
+  const { t } = useLanguage();
   const { loginWithGoogle, loginWithFacebook, loginWithEmail, registerWithEmail, resetPassword } = useAuth();
   const { navigateTo, showToast } = useStore();
 
@@ -146,12 +148,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !email.includes('@')) {
-      setErrorMessage("Veuillez saisir une adresse e-mail valide.");
+      setErrorMessage(t.auth.errEmailInvalid);
       return;
     }
 
     if (!password || password.length < 6) {
-      setErrorMessage("Le mot de passe doit comporter au moins 6 caractères.");
+      setErrorMessage(t.auth.errPasswordShort);
       return;
     }
 
@@ -203,7 +205,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !email.includes('@')) {
-      setErrorMessage("Veuillez saisir une adresse e-mail valide.");
+      setErrorMessage(t.auth.errEmailInvalid);
       return;
     }
 
@@ -242,17 +244,17 @@ export const AuthView: React.FC<AuthViewProps> = ({
           />
           <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             {mode === 'login'
-              ? 'Connexion à votre espace'
+              ? t.auth.viewLoginTitle
               : mode === 'register'
-              ? 'Créer votre compte MINISTORE'
-              : 'Mot de passe oublié'}
+              ? t.auth.viewRegisterTitle
+              : t.auth.viewForgotTitle}
           </h2>
           <p className="text-xs text-slate-500">
             {mode === 'login'
-              ? 'Gérez vos boutiques, produits et suivez vos commandes au Togo'
+              ? t.auth.viewLoginSub
               : mode === 'register'
-              ? 'Démarrez gratuitement en quelques clics'
-              : 'Recevez un lien sécurisé par e-mail pour réinitialiser votre mot de passe'}
+              ? t.auth.viewRegisterSub
+              : t.auth.viewForgotSub}
           </p>
         </div>
 
@@ -270,9 +272,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
             {resetSent ? (
               <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-800 space-y-3 text-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto" />
-                <p className="font-bold">E-mail envoyé avec succès !</p>
+                <p className="font-bold">{t.auth.resetSuccessTitle}</p>
                 <p className="text-slate-600">
-                  Vérifiez votre boîte de réception (et vos spams) à l'adresse <strong>{email}</strong> puis suivez le lien reçu.
+                  {t.auth.resetSuccessPrefix} <strong>{email}</strong> {t.auth.resetSuccessSuffix}
                 </p>
                 <button
                   type="button"
@@ -283,14 +285,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   }}
                   className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors"
                 >
-                  Retour à la connexion
+                  {t.auth.backToLogin}
                 </button>
               </div>
             ) : (
               <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Adresse e-mail du compte
+                    {t.auth.emailLabel}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
@@ -313,7 +315,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   {isLoadingEmail ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   ) : (
-                    <span>Envoyer le lien de réinitialisation</span>
+                    <span>{t.auth.sendResetLink}</span>
                   )}
                 </button>
 
@@ -325,7 +327,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   }}
                   className="w-full text-center text-xs font-semibold text-slate-600 hover:text-slate-900"
                 >
-                  ← Retour à la connexion
+                  {t.auth.backToLogin}
                 </button>
               </form>
             )}
@@ -346,7 +348,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                Se connecter
+                {t.auth.tabLogin}
               </button>
               <button
                 type="button"
@@ -360,7 +362,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                S'inscrire
+                {t.auth.tabRegisterShort}
               </button>
             </div>
 
@@ -368,7 +370,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             {mode === 'register' && (
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                  Vous êtes :
+                  {t.auth.rolePrompt}
                 </label>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <button
@@ -382,8 +384,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   >
                     <Store className={`w-4 h-4 shrink-0 mt-0.5 ${role === 'merchant' ? 'text-[#0F5132]' : 'text-stone-400'}`} />
                     <div>
-                      <p className="font-semibold leading-tight">Commerçant</p>
-                      <p className="text-[10px] text-stone-500 font-normal mt-0.5">Vendre au Togo</p>
+                      <p className="font-semibold leading-tight">{t.auth.merchantRole}</p>
+                      <p className="text-[10px] text-stone-500 font-normal mt-0.5">{t.auth.merchantSub}</p>
                     </div>
                   </button>
 
@@ -398,8 +400,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   >
                     <ShoppingBag className={`w-4 h-4 shrink-0 mt-0.5 ${role === 'customer' ? 'text-emerald-600' : 'text-slate-400'}`} />
                     <div>
-                      <p className="font-semibold leading-tight">Acheteur</p>
-                      <p className="text-[10px] text-slate-500 font-normal mt-0.5">Commander</p>
+                      <p className="font-semibold leading-tight">{t.auth.customerRole}</p>
+                      <p className="text-[10px] text-slate-500 font-normal mt-0.5">{t.auth.customerSub}</p>
                     </div>
                   </button>
                 </div>
@@ -434,7 +436,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                   </svg>
                 )}
-                <span>{isLoadingGoogle ? 'Connexion en cours...' : 'Continuer avec Google'}</span>
+                <span>{isLoadingGoogle ? t.auth.connecting : t.auth.continueGoogle}</span>
               </button>
 
               {FACEBOOK_LOGIN_ENABLED && (
@@ -451,12 +453,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
                     </svg>
                   )}
-                  <span>{isLoadingFacebook ? 'Connexion en cours...' : 'Continuer avec Facebook'}</span>
+                  <span>{isLoadingFacebook ? t.auth.connecting : t.auth.continueFacebook}</span>
                 </button>
               )}
 
               <p className="text-[11px] text-stone-500 text-center">
-                Connexion rapide, directe et sécurisée en un clic.
+                {t.auth.socialHint}
               </p>
             </div>
 
@@ -464,7 +466,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
             <div className="relative flex items-center justify-center">
               <div className="border-t border-slate-200 w-full" />
               <span className="bg-white px-3 text-[11px] uppercase tracking-wider font-semibold text-slate-400 shrink-0">
-                ou par e-mail
+                {t.auth.orByEmail}
               </span>
               <div className="border-t border-slate-200 w-full" />
             </div>
@@ -474,7 +476,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
               {mode === 'register' && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nom ou Nom de la boutique
+                    {t.auth.nameLabel}
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
@@ -492,7 +494,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Adresse e-mail
+                  {t.auth.emailLabel}
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
@@ -510,7 +512,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Mot de passe
+                  {t.auth.passwordLabel}
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
@@ -518,7 +520,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 caractères"
+                    placeholder={t.auth.passwordPlaceholder}
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                     minLength={6}
                     className="w-full text-xs pl-9 pr-10 py-3 border border-stone-300 rounded-xl focus:ring-2 focus:ring-[#0F5132]/25 focus:border-[#0F5132] outline-none"
@@ -546,7 +548,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     }}
                     className="text-[11px] text-[#0F5132] hover:text-[#0A3822] font-semibold cursor-pointer"
                   >
-                    Mot de passe oublié ?
+                    {t.auth.forgotPassword}
                   </button>
                 </div>
               )}
@@ -560,7 +562,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
                   <>
-                    <span>{mode === 'login' ? 'Se connecter' : 'Créer mon compte'}</span>
+                    <span>{mode === 'login' ? t.auth.tabLogin : t.auth.submitRegister}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -572,7 +574,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
         {/* Security footer */}
         <div className="pt-4 border-t border-stone-100 flex items-center justify-center gap-2 text-xs text-stone-400">
           <ShieldCheck className="w-4 h-4 text-[#0F5132]" />
-          <span>Connexion chiffrée · Vos données sont protégées</span>
+          <span>{t.auth.securityFooter}</span>
         </div>
       </div>
     </div>

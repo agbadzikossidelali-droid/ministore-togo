@@ -12,6 +12,7 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import {
   evaluatePromoCode,
@@ -30,6 +31,7 @@ import { CustomerOrderInfo, DeliveryMode, OrderItem } from '../types';
 
 export const CartDrawer: React.FC = () => {
   const { currentUser } = useAuth();
+  const { t } = useLanguage();
   const {
     cart,
     cartTotalXOF,
@@ -137,7 +139,7 @@ export const CartDrawer: React.FC = () => {
     const result = evaluatePromoCode(store, cartTotalXOF, cleaned);
     if (result.errorMessage || !result.appliedPromo) {
       setAppliedPromoCode('');
-      setPromoFeedback(result.errorMessage || 'Code promo invalide.');
+      setPromoFeedback(result.errorMessage || t.cart.promoInvalid);
       return;
     }
     setAppliedPromoCode(result.appliedPromo.code);
@@ -160,21 +162,21 @@ export const CartDrawer: React.FC = () => {
 
   const validateForm = (): boolean => {
     if (!fullName.trim()) {
-      setErrorMsg('Veuillez renseigner votre nom complet.');
+      setErrorMsg(t.cart.errorFullName);
       return false;
     }
     const phoneVal = validateTogolesePhone(phone);
     if (!phoneVal.isValid) {
-      setErrorMsg('Numéro togolais invalide. Format attendu : 8 chiffres (ex: 90 12 34 56 ou 70 12 34 56).');
+      setErrorMsg(t.cart.errorPhone);
       return false;
     }
     if (deliveryMode === 'delivery') {
       if (!neighborhood.trim()) {
-        setErrorMsg('Veuillez préciser votre quartier ou secteur au Togo.');
+        setErrorMsg(t.cart.errorNeighborhood);
         return false;
       }
       if (!address.trim()) {
-        setErrorMsg('Veuillez préciser votre repère ou adresse de livraison au Togo.');
+        setErrorMsg(t.cart.errorAddress);
         return false;
       }
     }
@@ -250,7 +252,7 @@ export const CartDrawer: React.FC = () => {
 
       navigateTo({ type: 'order_tracking', orderCode: newOrder.orderCode });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Une erreur est survenue lors de la validation.');
+      setErrorMsg(err instanceof Error ? err.message : t.cart.errorGeneric);
     } finally {
       setIsSubmitting(false);
     }
@@ -273,16 +275,16 @@ export const CartDrawer: React.FC = () => {
               <ShoppingBag className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-stone-900">Mon Panier</h2>
+              <h2 className="text-base font-bold text-stone-900">{t.cart.title}</h2>
               <p className="text-xs text-stone-500">
-                {cartCount} article{cartCount > 1 ? 's' : ''} {store ? `· ${store.name}` : ''}
+                {cartCount} {cartCount > 1 ? t.cart.itemPlural : t.cart.itemSingular} {store ? `· ${store.name}` : ''}
               </p>
             </div>
           </div>
           <button
             onClick={() => !isSubmitting && setIsCartOpen(false)}
             className="p-2 text-stone-400 hover:text-stone-600 rounded-lg hover:bg-stone-200/60 cursor-pointer"
-            aria-label="Fermer"
+            aria-label={t.common.close}
           >
             <X className="w-5 h-5" />
           </button>
@@ -295,15 +297,15 @@ export const CartDrawer: React.FC = () => {
               <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#F7F2E8] flex items-center justify-center text-stone-400">
                 <ShoppingBag className="w-8 h-8" />
               </div>
-              <h3 className="text-base font-semibold text-stone-900 mb-1">Votre panier est vide</h3>
+              <h3 className="text-base font-semibold text-stone-900 mb-1">{t.cart.emptyTitle}</h3>
               <p className="text-xs text-stone-500 max-w-xs mx-auto mb-6">
-                Découvrez les boutiques togolaises et ajoutez des articles à votre panier.
+                {t.cart.emptyDesc}
               </p>
               <button
                 onClick={() => setIsCartOpen(false)}
                 className="px-5 py-2.5 text-xs font-semibold text-white bg-[#0F5132] hover:bg-[#0A3822] rounded-xl cursor-pointer"
               >
-                Continuer mes achats
+                {t.common.continueShopping}
               </button>
             </div>
           ) : (
@@ -311,7 +313,7 @@ export const CartDrawer: React.FC = () => {
               {/* Itemized List */}
               <div className="space-y-3">
                 <div className="text-xs font-semibold text-stone-400 uppercase tracking-wider">
-                  Articles sélectionnés
+                  {t.cart.selectedItems}
                 </div>
                 {cart.map((item, idx) => {
                   const mainImg = item.product.images.find((i) => i.isMain) || item.product.images[0];
@@ -353,7 +355,7 @@ export const CartDrawer: React.FC = () => {
                           <button
                             onClick={() => updateCartQuantity(idx, item.quantity - 1)}
                             className="p-1.5 text-slate-600 hover:bg-slate-100"
-                            aria-label="Diminuer"
+                            aria-label={t.cart.decreaseAria}
                           >
                             <Minus className="w-3 h-3" />
                           </button>
@@ -372,7 +374,7 @@ export const CartDrawer: React.FC = () => {
                               )
                             }
                             className="p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed"
-                            aria-label="Augmenter"
+                            aria-label={t.cart.increaseAria}
                           >
                             <Plus className="w-3 h-3" />
                           </button>
@@ -380,7 +382,7 @@ export const CartDrawer: React.FC = () => {
                         <button
                           onClick={() => removeFromCart(idx)}
                           className="p-1.5 text-slate-400 hover:text-rose-600"
-                          aria-label="Supprimer"
+                          aria-label={t.cart.deleteAria}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -393,7 +395,7 @@ export const CartDrawer: React.FC = () => {
               {/* Delivery vs Pickup Selector */}
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  Mode de réception
+                  {t.cart.receptionMode}
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
@@ -410,14 +412,14 @@ export const CartDrawer: React.FC = () => {
                   >
                     <div className="flex items-center gap-2 mb-1">
                       <Truck className="w-4 h-4 text-[#0F5132]" />
-                      <span className="text-xs font-bold">Livraison Togo</span>
+                      <span className="text-xs font-bold">{t.cart.deliveryTogo}</span>
                     </div>
                     <p className="text-[11px] text-stone-500">
-                      {homeDeliveryEnabled ? 'À domicile ou au bureau' : 'Indisponible'}
+                      {homeDeliveryEnabled ? t.cart.deliverySub : t.common.unavailable}
                     </p>
                     {homeDeliveryEnabled && (
                       <p className="text-xs font-mono font-semibold text-stone-900 mt-1">
-                        {selectedZone?.feeXOF === 0 ? 'Gratuit' : `+ ${formatXOF(selectedZone?.feeXOF ?? 1000)}`}
+                        {selectedZone?.feeXOF === 0 ? t.common.free : `+ ${formatXOF(selectedZone?.feeXOF ?? 1000)}`}
                       </p>
                     )}
                   </button>
@@ -436,14 +438,14 @@ export const CartDrawer: React.FC = () => {
                   >
                     <div className="flex items-center gap-2 mb-1">
                       <Store className="w-4 h-4 text-[#0F5132]" />
-                      <span className="text-xs font-bold">Retrait Boutique</span>
+                      <span className="text-xs font-bold">{t.cart.pickupStore}</span>
                     </div>
                     <p className="text-[11px] text-stone-500">
-                      {pickupEnabled ? 'Click & Collect' : 'Indisponible'}
+                      {pickupEnabled ? t.cart.pickupSub : t.common.unavailable}
                     </p>
                     {pickupEnabled && (
                       <p className="text-xs font-mono font-semibold text-[#0F5132] mt-1">
-                        Gratuit (0 FCFA)
+                        {t.cart.freeZero}
                       </p>
                     )}
                   </button>
@@ -452,7 +454,7 @@ export const CartDrawer: React.FC = () => {
                 {deliveryMode === 'delivery' && zones.length > 0 && (
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                      Zone de livraison proposée par {store?.name}
+                      {t.cart.deliveryZoneLabel} {store?.name}
                     </label>
                     <select
                       value={selectedZone?.id || ''}
@@ -471,7 +473,7 @@ export const CartDrawer: React.FC = () => {
                 {deliveryMode === 'pickup' && store?.deliverySettings.pickupAddress && (
                   <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start gap-2">
                     <MapPin className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <span>Lieu de retrait : <strong>{store.deliverySettings.pickupAddress}</strong></span>
+                    <span>{t.cart.pickupLocationLabel} <strong>{store.deliverySettings.pickupAddress}</strong></span>
                   </div>
                 )}
               </div>
@@ -479,26 +481,26 @@ export const CartDrawer: React.FC = () => {
               {/* Customer Coordinates Form */}
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  Vos coordonnées au Togo
+                  {t.cart.customerDetails}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                      Nom complet *
+                      {t.cart.fullNameLabel}
                     </label>
                     <input
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Ex: Ablavi Mensah"
+                      placeholder={t.cart.fullNamePlaceholder}
                       className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-600"
                     />
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                      Téléphone Togo *
+                      {t.cart.phoneLabel}
                     </label>
                     <input
                       type="tel"
@@ -515,7 +517,7 @@ export const CartDrawer: React.FC = () => {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          Ville *
+                          {t.cart.cityLabel}
                         </label>
                         <select
                           value={city}
@@ -532,7 +534,7 @@ export const CartDrawer: React.FC = () => {
 
                       <div>
                         <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                          {city === 'Lomé' ? 'Quartier de Lomé *' : `Quartier / Secteur (${city}) *`}
+                          {city === 'Lomé' ? t.cart.lomeNeighborhoodLabel : `${t.cart.otherNeighborhoodPrefix} (${city}) *`}
                         </label>
                         {city === 'Lomé' ? (
                           <select
@@ -560,13 +562,13 @@ export const CartDrawer: React.FC = () => {
 
                     <div>
                       <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                        Repère précis / Rue / Maison *
+                        {t.cart.addressLabel}
                       </label>
                       <input
                         type="text"
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Ex: Face Pharmacie Ramco, maison portail bleu"
+                        placeholder={t.cart.addressPlaceholder}
                         className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-600"
                       />
                     </div>
@@ -575,13 +577,13 @@ export const CartDrawer: React.FC = () => {
 
                 <div>
                   <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Instructions particulières (optionnel)
+                    {t.cart.notesLabel}
                   </label>
                   <input
                     type="text"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Ex: Appelez avant d’arriver"
+                    placeholder={t.cart.notesPlaceholder}
                     className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-600"
                   />
                 </div>
@@ -610,7 +612,7 @@ export const CartDrawer: React.FC = () => {
                         type="text"
                         value={promoInput}
                         onChange={(e) => setPromoInput(normalizePromoCode(e.target.value))}
-                        placeholder="Code promo (ex: LOME10)"
+                        placeholder={t.cart.promoPlaceholder}
                         className="w-full pl-8 pr-2.5 py-2 text-xs font-mono uppercase bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#0F5132]"
                       />
                     </div>
@@ -624,7 +626,7 @@ export const CartDrawer: React.FC = () => {
                         }}
                         className="px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer whitespace-nowrap"
                       >
-                        Retirer
+                        {t.common.remove}
                       </button>
                     ) : (
                       <button
@@ -632,7 +634,7 @@ export const CartDrawer: React.FC = () => {
                         onClick={handleApplyPromo}
                         className="px-3 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer whitespace-nowrap"
                       >
-                        Appliquer
+                        {t.common.apply}
                       </button>
                     )}
                   </div>
@@ -641,7 +643,7 @@ export const CartDrawer: React.FC = () => {
                   )}
                   {activePromo && discountXOF > 0 && (
                     <p className="text-[11px] text-[#0F5132] font-medium">
-                      Code {activePromo.code} appliqué (-{formatXOF(discountXOF)})
+                      {t.cart.promoAppliedPrefix} {activePromo.code} (-{formatXOF(discountXOF)})
                     </p>
                   )}
                 </div>
@@ -651,37 +653,37 @@ export const CartDrawer: React.FC = () => {
               {deliveryMode === 'delivery' && freeDeliveryThreshold > 0 && (
                 <p className="text-[11px] font-medium text-[#0F5132] tabular-nums">
                   {freeDeliveryUnlocked
-                    ? 'Livraison offerte débloquée sur cette commande.'
-                    : `Ajoutez ${formatXOF(remainingForFreeDelivery)} pour profiter de la livraison offerte.`}
+                    ? t.cart.freeDeliveryUnlocked
+                    : `${t.cart.freeDeliveryRemainingPrefix} ${formatXOF(remainingForFreeDelivery)} ${t.cart.freeDeliveryRemainingSuffix}`}
                 </p>
               )}
 
             {/* Totals */}
             <div className="space-y-1.5 text-xs text-slate-600">
               <div className="flex justify-between">
-                <span>Sous-total articles</span>
+                <span>{t.cart.subtotal}</span>
                 <span className="font-mono font-medium tabular-nums">{formatXOF(cartTotalXOF)}</span>
               </div>
               {discountXOF > 0 && activePromo && (
                 <div className="flex justify-between text-[#0F5132] font-medium">
-                  <span>Remise promo ({activePromo.code})</span>
+                  <span>{t.cart.promoDiscount} ({activePromo.code})</span>
                   <span className="font-mono tabular-nums">-{formatXOF(discountXOF)}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span>Frais de réception</span>
+                <span>{t.cart.receptionFee}</span>
                 <span className="font-mono font-medium tabular-nums">
-                  {deliveryFee > 0 ? formatXOF(deliveryFee) : 'Gratuit'}
+                  {deliveryFee > 0 ? formatXOF(deliveryFee) : t.common.free}
                 </span>
               </div>
               <div className="flex justify-between text-sm font-bold text-stone-900 pt-2 border-t border-stone-200">
-                <span>Total à régler</span>
+                <span>{t.cart.totalToPay}</span>
                 <span className="font-mono text-base text-[#0F5132] tabular-nums">
                   {formatXOF(totalAmountXOF)}
                 </span>
               </div>
               <p className="text-[11px] text-stone-500 italic text-right">
-                Paiement direct à la livraison ou par Flooz/Mixx au commerçant
+                {t.cart.paymentNote}
               </p>
             </div>
 
@@ -695,7 +697,7 @@ export const CartDrawer: React.FC = () => {
                 className="w-full min-h-[44px] py-3 px-4 bg-[#0F5132] hover:bg-[#0A3822] disabled:opacity-60 text-white font-semibold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" />
-                <span className="truncate">{isSubmitting ? 'Envoi...' : 'Commander sur WhatsApp'}</span>
+                <span className="truncate">{isSubmitting ? t.cart.sending : t.cart.orderOnWhatsApp}</span>
               </button>
 
               {/* Option B: Standard In-App Order */}
@@ -706,7 +708,7 @@ export const CartDrawer: React.FC = () => {
                 className="w-full min-h-[44px] py-3 px-4 bg-[#EAB308] hover:bg-yellow-400 disabled:opacity-60 text-stone-950 font-bold text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4 shrink-0" />
-                <span className="truncate">{isSubmitting ? 'Validation...' : 'Valider sur MINISTORE'}</span>
+                <span className="truncate">{isSubmitting ? t.cart.validating : t.cart.validateOnMinistore}</span>
               </button>
             </div>
           </div>

@@ -21,6 +21,7 @@ import { ProductCard } from '../components/ProductCard';
 import { QRModal } from '../components/QRModal';
 import { validateSafeSocialUrl } from '../config/seoDiagnostic';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { resolveStoreOpenStatus } from '../lib/businessHours';
 import { resolveEffectiveSubscription } from '../lib/subscriptionUtils';
@@ -42,6 +43,7 @@ interface StorePublicViewProps {
 export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialProductId }) => {
   const { firebaseUser, isAdmin, isMerchant, isFirebaseConnected, openAuthModal } = useAuth();
   const { stores, products, reviews, navigateTo, serverNowOffsetMs, isStoreProductsLoading, showToast } = useStore();
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
@@ -83,15 +85,15 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
         <div className="w-16 h-16 bg-[#F7F2E8] rounded-full flex items-center justify-center mx-auto text-stone-400">
           <StoreIcon className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold text-stone-900">Boutique introuvable</h2>
+        <h2 className="text-xl font-bold text-stone-900">{t.storePublic.notFoundTitle}</h2>
         <p className="text-xs text-stone-500">
-          L'adresse "/boutique/{slug}" ne correspond à aucune boutique active au Togo.
+          {t.storePublic.notFoundPrefix}{slug}{t.storePublic.notFoundSuffix}
         </p>
         <button
           onClick={() => navigateTo({ type: 'home' })}
           className="px-4 py-2 bg-[#0F5132] text-white text-xs font-semibold rounded-xl hover:bg-[#0A3822] cursor-pointer"
         >
-          Retour aux boutiques
+          {t.storePublic.backToStores}
         </button>
       </div>
     );
@@ -164,10 +166,10 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
     try {
       await navigator.clipboard?.writeText(shareUrl);
       setCopiedStoreLink(true);
-      showToast('Lien de la boutique copié ! Partagez-le sur WhatsApp ou TikTok.');
+      showToast(t.storePublic.shareLinkCopied);
       window.setTimeout(() => setCopiedStoreLink(false), 2500);
     } catch {
-      showToast('Impossible de copier le lien sur cet appareil.');
+      showToast(t.storePublic.copyFailed);
     }
   };
 
@@ -206,12 +208,12 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
           onClick={() => navigateTo({ type: 'home' })}
           className="absolute top-4 left-4 z-10 px-3 py-1.5 rounded-xl bg-black/45 hover:bg-black/65 text-white text-xs backdrop-blur-md transition-colors cursor-pointer"
         >
-          ← Découvrir les autres boutiques
+          {t.storePublic.backOtherStores}
         </button>
 
         {isDemoStore && (
           <span className="absolute top-4 right-4 z-10 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-[#EAB308] text-stone-950 shadow-xs">
-            Vitrine démo
+            {t.storePublic.demoShowcase}
           </span>
         )}
       </div>
@@ -221,14 +223,14 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
         {!store.isActive && (
           <div className="mb-3 p-3 bg-amber-100 border border-amber-300 rounded-xl text-xs text-amber-900 font-semibold flex items-center justify-between gap-2 shadow-xs">
             <span>
-              Mode Aperçu : cette boutique est actuellement mise en pause (hors ligne) et n’est pas visible par les clients.
+              {t.storePublic.inactivePreviewNotice}
             </span>
             <button
               type="button"
               onClick={() => navigateTo({ type: 'merchant_dashboard', tab: 'settings' })}
               className="px-3 py-1 bg-amber-900 text-white rounded-lg text-[11px] font-bold shrink-0 cursor-pointer"
             >
-              Réactiver
+              {t.storePublic.reactivateBtn}
             </button>
           </div>
         )}
@@ -262,7 +264,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                   return (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F5132] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#0F5132]" />
-                      <span>{eff.plan === 'business' ? 'Certifiée Pro' : 'Vérifiée'}</span>
+                      <span>{eff.plan === 'business' ? t.storePublic.verifiedPro : t.storePublic.verified}</span>
                     </span>
                   );
                 })()}
@@ -275,12 +277,12 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                   <span>{store.city} ({store.neighborhood})</span>
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="capitalize">{store.sector}</span>
+                <span>{t.sectors[store.sector] || store.sector}</span>
                 <span aria-hidden="true">·</span>
                 <div className="flex items-center gap-1 text-amber-600 font-semibold">
                   <Star className="w-3.5 h-3.5 fill-amber-500" />
                   <span>{computedRatingAvg.toFixed(1)}</span>
-                  <span className="text-stone-400">({storeReviews.length} avis)</span>
+                  <span className="text-stone-400">({storeReviews.length} {t.storePublic.reviewsWord})</span>
                 </div>
                 {(() => {
                   const openStatus = resolveStoreOpenStatus(store.businessHours, Date.now() + serverNowOffsetMs);
@@ -295,7 +297,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                         title={openStatus.scheduleSummary}
                       >
                         <Clock className="w-3.5 h-3.5" />
-                        <span>{openStatus.badgeLabel}</span>
+                        <span>{openStatus.isOpen ? t.storePublic.openStatusOpen : t.storePublic.openStatusClosed}</span>
                         <span className="font-normal text-stone-500">({openStatus.detailLabel})</span>
                       </span>
                     </>
@@ -306,7 +308,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                     <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1 font-semibold text-[#0F5132] tabular-nums">
                       <Truck className="w-3.5 h-3.5" />
-                      <span>Livraison offerte dès {formatXOF(store.freeDeliveryThresholdXOF || 0)}</span>
+                      <span>{t.storePublic.freeDeliveryFrom} {formatXOF(store.freeDeliveryThresholdXOF || 0)}</span>
                     </span>
                   </>
                 )}
@@ -355,10 +357,10 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
               type="button"
               onClick={handleShareStore}
               className="min-h-[40px] px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-[#0F5132] border border-emerald-200/80 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Partager le lien de la boutique"
+              title={t.storePublic.shareTitle}
             >
               {copiedStoreLink ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-              <span>{copiedStoreLink ? 'Copié' : 'Partager'}</span>
+              <span>{copiedStoreLink ? t.common.copied : t.common.share}</span>
             </button>
 
             {store.callNumber && (
@@ -366,10 +368,10 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                 type="button"
                 onClick={handleCall}
                 className="min-h-[40px] px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-                title="Appeler le commerçant"
+                title={t.storePublic.callTitle}
               >
                 <Phone className="w-4 h-4 text-stone-600" />
-                <span className="hidden sm:inline">Appeler</span>
+                <span className="hidden sm:inline">{t.common.call}</span>
               </button>
             )}
 
@@ -377,10 +379,10 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
               type="button"
               onClick={() => setIsQRModalOpen(true)}
               className="min-h-[40px] px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Afficher le QR Code de la boutique"
+              title={t.storePublic.qrTitle}
             >
               <QrCode className="w-4 h-4 text-[#0F5132]" />
-              <span className="hidden sm:inline">QR Code</span>
+              <span className="hidden sm:inline">{t.common.qrCode}</span>
             </button>
           </div>
         </div>
@@ -392,19 +394,19 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
             <span>
               {store.deliverySettings.homeDeliveryEnabled !== false ? (
                 <>
-                  <strong>Livraison au Togo :</strong> {store.deliverySettings.zones[0]?.name || 'Lomé'} à partir de{' '}
+                  <strong>{t.storePublic.deliveryPrefix}</strong> {store.deliverySettings.zones[0]?.name || 'Lomé'} {t.storePublic.deliveryFrom}{' '}
                   {formatXOF(store.deliverySettings.zones[0]?.feeXOF ?? 1000)}
                 </>
               ) : (
-                <strong>Livraison à domicile désactivée</strong>
+                <strong>{t.storePublic.homeDeliveryDisabled}</strong>
               )}
               {store.deliverySettings.pickupEnabled !== false && (
-                <> · Retrait gratuit en magasin ({store.neighborhood})</>
+                <> · {t.storePublic.freePickupAt} ({store.neighborhood})</>
               )}
             </span>
           </div>
           <span className="text-[11px] text-[#0F5132] font-semibold">
-            Paiement direct à la livraison ou Flooz/Mixx
+            {t.storePublic.directPaymentNote}
           </span>
         </div>
       </div>
@@ -425,7 +427,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                     : 'bg-white text-stone-700 border border-stone-200 hover:bg-[#F7F2E8]'
                 }`}
               >
-                Tout le catalogue ({storeProducts.length})
+                {t.storePublic.allCatalog} ({storeProducts.length})
               </button>
               {categories.map((cat) => (
                 <button
@@ -451,7 +453,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Rechercher un article..."
+                  placeholder={t.storePublic.searchArticlePlaceholder}
                   className="w-full min-h-[38px] pl-9 pr-3 py-1.5 text-xs bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0F5132]/30 focus:border-[#0F5132] shadow-2xs"
                 />
               </div>
@@ -466,18 +468,18 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                     : 'bg-white border-stone-200 text-stone-700 hover:bg-[#F7F2E8]'
                 }`}
               >
-                En stock
+                {t.storePublic.inStockFilter}
               </button>
 
               <select
-                aria-label="Trier les articles"
+                aria-label={t.storePublic.sortAria}
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'newest' | 'price_asc' | 'price_desc')}
                 className="min-h-[38px] px-3 py-1.5 text-xs font-medium bg-white border border-stone-200 rounded-xl text-stone-700 focus:outline-none focus:ring-2 focus:ring-[#0F5132]/30 focus:border-[#0F5132] cursor-pointer"
               >
-                <option value="newest">Nouveautés</option>
-                <option value="price_asc">Prix croissant</option>
-                <option value="price_desc">Prix décroissant</option>
+                <option value="newest">{t.storePublic.sortNewest}</option>
+                <option value="price_asc">{t.storePublic.sortPriceAsc}</option>
+                <option value="price_desc">{t.storePublic.sortPriceDesc}</option>
               </select>
             </div>
           </div>
@@ -486,7 +488,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
             <div className="flex items-center justify-between text-xs text-stone-500">
               <span>
                 <strong className="text-stone-800 tabular-nums">{filteredProducts.length}</strong>{' '}
-                article{filteredProducts.length > 1 ? 's' : ''} affiché{filteredProducts.length > 1 ? 's' : ''}
+                {filteredProducts.length > 1 ? t.storePublic.shownPlural : t.storePublic.shownSingular}
               </span>
               <button
                 type="button"
@@ -497,7 +499,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
                 }}
                 className="text-[#0F5132] font-semibold hover:underline cursor-pointer"
               >
-                Réinitialiser
+                {t.common.reset}
               </button>
             </div>
           )}
@@ -508,9 +510,9 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
           <ProductGridSkeleton count={8} />
         ) : filteredProducts.length === 0 ? (
           <div className="bg-white rounded-xl border border-stone-200 p-12 text-center">
-            <p className="text-sm font-semibold text-stone-800 mb-1">Aucun produit trouvé</p>
+            <p className="text-sm font-semibold text-stone-800 mb-1">{t.storePublic.noProductTitle}</p>
             <p className="text-xs text-stone-500 mb-4">
-              Aucun article ne correspond à votre recherche ou vos filtres dans cette boutique.
+              {t.storePublic.noProductDesc}
             </p>
             <button
               type="button"
@@ -521,7 +523,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
               }}
               className="px-4 py-2 text-xs font-semibold text-[#0F5132] bg-emerald-50 rounded-xl hover:bg-emerald-100 cursor-pointer"
             >
-              Réinitialiser les filtres
+              {t.storePublic.resetFilters}
             </button>
           </div>
         ) : (
@@ -567,10 +569,10 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Avis vérifiés de clients ({storeReviews.length})
+                  {t.storePublic.verifiedReviewsTitle} ({storeReviews.length})
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Avis déposés après livraison ou retrait effectif
+                  {t.storePublic.verifiedReviewsDesc}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 bg-amber-50 text-amber-800 font-bold px-3 py-1 rounded-lg text-sm">
@@ -614,10 +616,10 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
             />
             <div>
               <p className="text-sm font-bold text-stone-900">
-                Vous vendez aussi au Togo ? Créez votre boutique gratuite
+                {t.storePublic.ctaTitle}
               </p>
               <p className="text-xs text-stone-600 mt-0.5">
-                Boutique propulsée par <strong className="text-[#0F5132]">MINISTORE Togo</strong> · 0 % de commission · commandes sur WhatsApp.
+                {t.storePublic.ctaDescBefore} <strong className="text-[#0F5132]">MINISTORE Togo</strong> {t.storePublic.ctaDescAfter}
               </p>
             </div>
           </div>
@@ -633,7 +635,7 @@ export const StorePublicView: React.FC<StorePublicViewProps> = ({ slug, initialP
             }}
             className="min-h-[42px] px-4 py-2 bg-[#0F5132] hover:bg-[#0A3822] text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>{isMerchant ? 'Ouvrir mon espace' : 'Lancer ma boutique'}</span>
+            <span>{isMerchant ? t.storePublic.ctaOpenSpace : t.storePublic.ctaLaunchStore}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
