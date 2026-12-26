@@ -208,15 +208,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
 
         {/* Content Area */}
-        <div className="p-3.5 sm:p-4 flex flex-col flex-1">
-          <div className="flex items-center justify-between gap-2 text-xs text-stone-500 mb-1">
+        <div className="p-2.5 sm:p-3.5 flex flex-col flex-1">
+          <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs text-stone-500 mb-1">
             <span className="font-medium truncate">{product.category}</span>
             <button
               type="button"
-              onClick={openQuickView}
-              className="text-[11px] font-semibold text-[#0F5132] hover:underline flex items-center gap-1 shrink-0 cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                openQuickView();
+              }}
+              className="text-[11px] font-semibold text-[#0F5132] hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
             >
-              <Eye className="w-3 h-3" />
+              <Eye className="w-3 h-3 hidden sm:block" />
               <span>{t.common.details}</span>
             </button>
           </div>
@@ -287,8 +290,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
           </div>
 
-          {/* Action Buttons: 1. Add to Cart | 2. WhatsApp Direct or Quick-View */}
-          <div className="grid grid-cols-2 gap-2 mt-3 pt-1">
+          {/* Action Buttons: 1. + Panier | 2. WhatsApp Direct or Quick-View */}
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2.5 sm:mt-3 pt-1">
             <button
               type="button"
               onClick={(e) => {
@@ -296,14 +299,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 handleAddToCart(1);
               }}
               disabled={isOutOfStock}
-              className={`min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[40px] flex items-center justify-center gap-1 py-1.5 px-1.5 sm:px-2.5 text-[11px] sm:text-xs font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
                 isOutOfStock
                   ? 'bg-stone-100 text-stone-400 cursor-not-allowed'
                   : 'bg-[#0F5132] hover:bg-[#0A3822] text-white shadow-xs'
               }`}
             >
-              <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t.product.cartBtn}</span>
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
+              <span>{t.product.cartBtn}</span>
             </button>
 
             {storeWhatsappNumber ? (
@@ -313,11 +316,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   e.stopPropagation();
                   handleDirectWhatsApp();
                 }}
-                className="min-h-[40px] flex items-center justify-center gap-1.5 py-2 px-2.5 text-xs font-semibold rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0F5132] border border-emerald-200 transition-all cursor-pointer"
+                className="min-h-[38px] sm:min-h-[40px] flex items-center justify-center gap-1 py-1.5 px-1.5 sm:px-2.5 text-[11px] sm:text-xs font-semibold rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0F5132] border border-emerald-200 transition-all whitespace-nowrap cursor-pointer"
                 title={t.product.whatsappOrderTitle}
               >
-                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t.common.whatsapp}</span>
+                <MessageCircle className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
+                <span>{t.common.whatsapp}</span>
               </button>
             ) : (
               <button
@@ -326,9 +329,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   e.stopPropagation();
                   openQuickView();
                 }}
-                className="min-h-[40px] flex items-center justify-center gap-1 py-2 px-2 text-xs font-semibold rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer"
+                className="min-h-[38px] sm:min-h-[40px] flex items-center justify-center gap-1 py-1.5 px-1.5 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 whitespace-nowrap cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <Eye className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
                 <span>{t.common.details}</span>
               </button>
             )}

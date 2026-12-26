@@ -1,12 +1,4 @@
 User-agent: *
 Allow: /
-Allow: /boutique/
-Allow: /politique-confidentialite
-Allow: /suppression-donnees
-Disallow: /suivi
-Disallow: /suivi/
-Disallow: /compte
-Disallow: /admin
-Disallow: /api/
 
-Sitemap: https://ministore-togo.ai.studio/sitemap.xml
+Sitemap: https://vercel.app/sitemap.xml

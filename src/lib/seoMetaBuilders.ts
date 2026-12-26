@@ -5,9 +5,10 @@ export const SAFE_PRODUCT_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export const DEFAULT_SITE_NAME = 'MINISTORE Togo';
 export const DEFAULT_LOCALE = 'fr_TG';
-export const DEFAULT_TITLE = 'MINISTORE Togo — Créez votre boutique en ligne au Togo';
+export const DEFAULT_TITLE =
+  'MINISTORE Togo — Créez votre boutique en ligne gratuite & achetez à Lomé';
 export const DEFAULT_DESCRIPTION =
-  'Plateforme SaaS e-commerce multi-tenant pour les commerçants togolais avec gestion multi-boutiques, stocks automatiques, commandes WhatsApp et paiements Flooz & Mixx.';
+  'Boutique en ligne Togo : créez votre vitrine gratuite pour vendre sur WhatsApp à Lomé, Kara et Sokodé avec paiement Flooz et Mixx, 0% commission.';
 export const DEFAULT_OG_IMAGE_PATH = '/assets/ministore-logo.png';
 
 export type ParsedStorefrontRoute =
