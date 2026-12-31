@@ -57,7 +57,9 @@ function optimizePublicCloudinaryUrl(secureUrl: string): string {
   const marker = '/image/upload/';
   const idx = secureUrl.indexOf(marker);
   if (idx === -1) return secureUrl;
-  return `${secureUrl.slice(0, idx + marker.length)}f_auto,q_auto/${secureUrl.slice(idx + marker.length)}`;
+  const suffix = secureUrl.slice(idx + marker.length);
+  if (suffix.startsWith('f_auto,q_auto/')) return secureUrl;
+  return `${secureUrl.slice(0, idx + marker.length)}f_auto,q_auto/${suffix}`;
 }
 
 /**
@@ -88,12 +90,20 @@ export async function uploadPublicImageToCloudinary(
       })
     });
 
-    const signData = (await signRes.json().catch(() => ({}))) as Partial<SignPublicResponse> & {
-      error?: string;
-    };
+    const contentType = (signRes.headers.get('content-type') || '').toLowerCase();
+    const signData = contentType.includes('application/json')
+      ? ((await signRes.json().catch(() => ({}))) as Partial<SignPublicResponse> & {
+          error?: string;
+        })
+      : ({} as Partial<SignPublicResponse> & { error?: string });
 
     if (!signRes.ok || !signData.cloudName || !signData.signature || !signData.apiKey) {
-      throw new Error(signData.error || 'Service de médias Cloudinary indisponible.');
+      throw new Error(
+        signData.error ||
+          (signRes.status === 404
+            ? 'Endpoint /api/uploads/sign-public introuvable sur le serveur.'
+            : 'Service de médias Cloudinary indisponible.')
+      );
     }
 
     const formData = new FormData();
